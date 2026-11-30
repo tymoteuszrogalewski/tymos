@@ -1272,12 +1272,36 @@ def _resolve_set_topic(ieee, device_name):
     z2m_name = ieee_to_z2m_name.get(ieee, device_name)
     return "zigbee2mqtt/%s/set" % z2m_name
 
+# ALARM PANIC (2026-11-29): gdy plik istnieje, swiatla z listy "devs" naleza do actions/panic_loop.php.
+# Akcje mqtt_set do tych urzadzen sa pomijane. os.stat to mikrosekundy (tmpfs); plik czytany
+# tylko po zmianie mtime.
+PANIC_FLAG = "/tmp/tymos/panic.on"
+_panic_cache = {"mtime": None, "devs": set()}
+
+def _panic_devs():
+    try:
+        st = os.stat(PANIC_FLAG)
+    except OSError:
+        return None
+    if st.st_mtime != _panic_cache["mtime"]:
+        try:
+            with open(PANIC_FLAG) as f:
+                _panic_cache["devs"] = set(int(x) for x in json.load(f).get("devs", []))
+        except Exception:
+            _panic_cache["devs"] = set()
+        _panic_cache["mtime"] = st.st_mtime
+    return _panic_cache["devs"]
+
 def _execute_action_steps(action_def):
     for act in action_def.get("actions", []):
         atype = act.get("type", "")
         if atype == "mqtt_set":
             target_dev_id = act.get("dev_id", "")
             payload = act.get("payload", "{}")
+            pdevs = _panic_devs()
+            if pdevs and str(target_dev_id).isdigit() and int(target_dev_id) in pdevs:
+                print("[akcja] [%s] pominieta: ALARM PANIC trzyma dev%s" % (action_def["name"], target_dev_id))
+                continue
             target_ieee, target_cached = _device_by_id(target_dev_id)
             if not target_cached:
                 db_log("ERROR", "akcja", "[%s] Urzadzenie id=%s nie istnieje (usuniety?)" % (action_def["name"], target_dev_id))

@@ -60,7 +60,8 @@ $LIGHT_ID   = 1035;
 $fbs        = val("SELECT value FROM helpers WHERE name='force_basen_swiatlo' LIMIT 1");
 $lightOn    = (dev_state($LIGHT_ID) === 'ON');
 $lightAvail = (val("SELECT available FROM devices WHERE id={$LIGHT_ID}") === '1');
-if ($lightAvail && $fbs !== 'auto' && $fbs !== null) {
+// ALARM PANIC: swiatlo basenu nalezy do panic_loop.php
+if ($lightAvail && $fbs !== 'auto' && $fbs !== null && !tymos_panic_active()) {
     if ($fbs === 'on'  && !$lightOn) { logMsg("BASEN SWIATLO: ON (force)");  dev_set($LIGHT_ID, '{"state":"ON"}'); }
     if ($fbs === 'off' &&  $lightOn) { logMsg("BASEN SWIATLO: OFF (force)"); dev_set($LIGHT_ID, '{"state":"OFF"}'); }
 }

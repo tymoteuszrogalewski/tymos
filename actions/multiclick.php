@@ -12,7 +12,8 @@
  * Tymek / Nika — detach_relay_mode (przycisk NIE steruje przekaznikiem, wysyla action: toggle):
  *   1 klik = toggle tego swiatla
  *   2 kliki = klikniete bylo ON  -> OFF Tymek + Nika + glowne
- *             klikniete bylo OFF -> ON Tymek + Nika (glownego nie ruszac)
+ *             klikniete bylo OFF -> Tymek: ON Tymek + glowne; Nika: ON Tymek + Nika (glownego nie ruszac)
+ *   3 kliki (tylko Tymek) = OFF Tymek + Nika + glowne
  * Glowne — ZOSTAJE w trybie fizycznym (wlacznik przelacza przekaznik sam, dziala bez Pi i sieci).
  *   Klik = zmiana stanu przekaznika (akcja: dwa triggery threshold state = ON / = OFF; trigger
  *   na polu action odpada, bo ZBMINIR2 bez detach dokleja action do kazdego raportu co 5 min).
@@ -21,6 +22,9 @@
  */
 
 require_once __DIR__ . '/lib/_log.inc.php';
+
+// ALARM PANIC: swiatla nalezy do panic_loop.php — nie przeszkadzamy (lib/_log.inc.php)
+if (tymos_panic_active()) exit(0);
 
 $TYMEK = 1183;
 $NIKA  = 1191;
@@ -103,12 +107,21 @@ if ($dev_id === $MAIN) {
 // Tymek / Nika
 if ($count === 1) {
     set($dev_id, 'TOGGLE');
+} elseif ($count >= 3 && $dev_id === $TYMEK) {
+    // Tymek 3 kliki = wszystkie trzy OFF (user 2026-11-30)
+    set($TYMEK, 'OFF');
+    set($NIKA,  'OFF');
+    set($MAIN,  'OFF');
 } elseif ($count === 2) {
     // detach_relay_mode: kliki nie ruszaja przekaznika, wiec stan teraz = stan sprzed klikania
     if (dev($dev_id)['on']) {
         set($TYMEK, 'OFF');
         set($NIKA,  'OFF');
         set($MAIN,  'OFF');
+    } elseif ($dev_id === $TYMEK) {
+        // Tymek: ON Tymek + glowne (user 2026-11-30)
+        set($TYMEK, 'ON');
+        set($MAIN,  'ON');
     } else {
         set($TYMEK, 'ON');
         set($NIKA,  'ON');

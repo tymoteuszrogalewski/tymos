@@ -471,6 +471,132 @@ camera_render('doorbell_sd', '', true);
 })();
 </script>
 <script>
+// ALARM PANIC (2026-11-29) — czwarta ikona w rzedzie tarcz alarmu (left 168 = 12 + 3*52).
+// Wylaczony: czerwony kogut na przygaszonym tle. PRZYTRZYMANIE 2 s (kolko postepu) = okno
+// DISCO / ALARM. Wlaczony: ikona miga na czerwono, JEDEN klik = wylacz.
+// Samo miganie swiatel robi actions/panic_loop.php (api/panic_set.inc.php go odpala).
+// Stan z helpera panic_mode + poll 5 s (zmiana z telefonu widoczna na kiosku).
+(function(){
+    var v = document.getElementById('cam_doorbell_sd');
+    if (!v) return;
+    var wrap = v.parentElement;
+    var mode = 'off';
+    var HOLD = 2000;
+
+    var prev = document.getElementById('panicBtn'); if (prev) prev.remove();
+    var prevM = document.getElementById('panicPick'); if (prevM) prevM.remove();
+    if (window.panicTimer) clearInterval(window.panicTimer);
+
+    if (!document.getElementById('panicCss')) {
+        var st = document.createElement('style');
+        st.id = 'panicCss';
+        st.textContent = '@keyframes panicBlink{0%,49%{background:rgba(229,57,53,0.95);box-shadow:0 0 18px 6px rgba(229,57,53,0.8)}'
+            + '50%,100%{background:rgba(0,0,0,0.35);box-shadow:none}}'
+            + '@keyframes panicDisco{0%{background:#e53935}25%{background:#8e24aa}50%{background:#1e88e5}75%{background:#43a047}100%{background:#e53935}}';
+        document.head.appendChild(st);
+    }
+
+    var svgBeacon = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+        + '<path d="M7 18v-5a5 5 0 0 1 10 0v5"/><rect x="5" y="18" width="14" height="3" rx="1"/>'
+        + '<line x1="12" y1="2" x2="12" y2="4"/><line x1="4.9" y1="5.4" x2="6.3" y2="6.8"/><line x1="19.1" y1="5.4" x2="17.7" y2="6.8"/>'
+        + '<line x1="2" y1="12" x2="3.5" y2="12"/><line x1="20.5" y1="12" x2="22" y2="12"/></svg>';
+    // kolko postepu przytrzymania (obwod r=20 -> 125.7)
+    var svgRing = '<svg id="panicRing" width="44" height="44" viewBox="0 0 44 44" style="position:absolute;inset:0;pointer-events:none;transform:rotate(-90deg)">'
+        + '<circle cx="22" cy="22" r="20" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="125.7" stroke-dashoffset="125.7"/></svg>';
+
+    var b = document.createElement('button');
+    b.id = 'panicBtn';
+    b.title = 'ALARM PANIC — przytrzymaj 2 s';
+    wrap.appendChild(b);
+
+    function render() {
+        var base = 'position:absolute;top:12px;left:168px;z-index:10;border:none;border-radius:50%;cursor:pointer;'
+            + 'width:44px;height:44px;display:flex;align-items:center;justify-content:center;padding:0;'
+            + '-webkit-tap-highlight-color:transparent;touch-action:none;user-select:none;-webkit-user-select:none;'
+            + '-webkit-touch-callout:none;';
+        if (mode === 'alarm')      b.style.cssText = base + 'color:#fff;animation:panicBlink 1s steps(1) infinite;';
+        else if (mode === 'disco') b.style.cssText = base + 'color:#fff;animation:panicDisco 1.2s linear infinite;';
+        else                       b.style.cssText = base + 'color:#f44336;background:rgba(0,0,0,0.3);';
+        b.innerHTML = svgBeacon + svgRing;
+        b.title = (mode === 'off') ? 'ALARM PANIC — przytrzymaj 2 s' : ('PANIC ' + mode.toUpperCase() + ' — kliknij, żeby wyłączyć');
+    }
+
+    function load() {
+        $.getJSON('api.php?action=helper_state&name=panic_mode', function(d){
+            if (d && d.ok) { var m = d.value || 'off'; if (m !== mode) { mode = m; render(); } }
+        });
+    }
+
+    function setMode(m) {
+        $.post('api.php', {action: 'panic_set', mode: m}, function(d){
+            if (d && d.ok) { mode = d.value; render(); }
+        }, 'json');
+    }
+
+    // ---- przytrzymanie 2 s ----
+    var holdT = null, holdStart = null, fired = false;
+    function ring(on) {
+        var c = b.querySelector('#panicRing circle'); if (!c) return;
+        c.style.transition = on ? ('stroke-dashoffset ' + HOLD + 'ms linear') : 'none';
+        c.style.strokeDashoffset = on ? '0' : '125.7';
+    }
+    function cancel() { if (holdT) { clearTimeout(holdT); holdT = null; } ring(false); }
+    b.addEventListener('pointerdown', function(e){
+        fired = false;
+        if (mode !== 'off') return;   // wlaczony: zwykly klik wylacza
+        holdStart = {x: e.clientX, y: e.clientY};
+        cancel();
+        // reflow, zeby transition ruszyla od zera
+        void b.offsetWidth; ring(true);
+        holdT = setTimeout(function(){ holdT = null; fired = true; ring(false); pickOpen(); }, HOLD);
+    });
+    b.addEventListener('pointermove', function(e){
+        if (!holdT || !holdStart) return;
+        if (Math.abs(e.clientX - holdStart.x) > 12 || Math.abs(e.clientY - holdStart.y) > 12) cancel();
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function(ev){ b.addEventListener(ev, cancel); });
+    b.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+    b.addEventListener('click', function(){
+        if (fired) { fired = false; return; }
+        if (mode !== 'off') setMode('off');
+    });
+
+    // ---- okno wyboru ----
+    function pickClose() { var m = document.getElementById('panicPick'); if (m) m.remove(); }
+    function pickOpen() {
+        pickClose();
+        var m = document.createElement('div');
+        m.id = 'panicPick';
+        m.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.78);display:flex;'
+            + 'align-items:center;justify-content:center;padding:14px;-webkit-tap-highlight-color:transparent';
+        var btn = 'border:none;border-radius:16px;color:#fff;font-size:26px;font-weight:800;letter-spacing:2px;'
+            + 'padding:26px 10px;cursor:pointer;flex:1;-webkit-tap-highlight-color:transparent;font-family:inherit;';
+        m.innerHTML = '<div style="background:#1a1a1a;border:1px solid #444;border-radius:18px;width:min(520px,100%);'
+            + 'padding:16px;box-shadow:0 8px 40px rgba(0,0,0,.8);color:#ddd;font-family:inherit">'
+            + '<div style="font-size:17px;font-weight:700;color:#fff;margin-bottom:6px">Alarm PANIC</div>'
+            + '<div style="font-size:13px;color:#999;margin-bottom:14px">Wszystkie światła po kolei ON / OFF, aż wyłączysz ręcznie.</div>'
+            + '<div style="display:flex;gap:12px">'
+            + '<button data-pm="disco" style="' + btn + 'background:linear-gradient(135deg,#8e24aa,#1e88e5,#43a047)">DISCO</button>'
+            + '<button data-pm="alarm" style="' + btn + 'background:#c62828">ALARM</button></div>'
+            + '<button data-pm="x" style="margin-top:12px;width:100%;background:#333;border:none;color:#ccc;font-size:15px;'
+            + 'padding:12px;border-radius:12px;cursor:pointer;font-family:inherit">Anuluj</button></div>';
+        m.addEventListener('click', function(e){
+            var t = e.target.closest('[data-pm]');
+            if (e.target === m || (t && t.getAttribute('data-pm') === 'x')) { pickClose(); return; }
+            if (t) { pickClose(); setMode(t.getAttribute('data-pm')); }
+        });
+        document.body.appendChild(m);
+    }
+
+    render();
+    load();
+    window.panicTimer = setInterval(load, 5000);
+    if (typeof cardOnUnload === 'function') cardOnUnload(function() {
+        clearInterval(window.panicTimer); window.panicTimer = null; pickClose();
+    });
+})();
+</script>
+<script>
 (function(){
     var ID = 'cam_doorbell_sd';
     var v = document.getElementById(ID);

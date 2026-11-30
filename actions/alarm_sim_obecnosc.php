@@ -22,6 +22,9 @@
 
 require_once __DIR__ . '/lib/_log.inc.php';
 
+// ALARM PANIC: swiatla nalezy do panic_loop.php — nie przeszkadzamy (lib/_log.inc.php)
+if (tymos_panic_active()) exit(0);
+
 $DEV     = 870;   // Przedsionek Swiatlo (ZBMINIR2)
 $ON_MIN  = SIM_OBECNOSC_ON_MIN;    // minut swiecenia (config.inc.php)
 $OFF_MIN = SIM_OBECNOSC_OFF_MIN;   // minut przerwy

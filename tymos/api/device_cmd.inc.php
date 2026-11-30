@@ -13,6 +13,11 @@ if (isset($payloadArr['state']) && strtoupper($payloadArr['state']) === 'TOGGLE'
 }
 $row = $db->query("SELECT device, ieee FROM devices WHERE id={$id}")->fetch_assoc();
 if (!$row) { echo json_encode(['error' => 'Brak urzadzenia']); exit; }
+// ALARM PANIC: swiatla z listy nalezy do panic_loop.php (flaga opisana w actions/lib/_log.inc.php)
+$pf = @file_get_contents('/tmp/tymos/panic.on');
+if ($pf !== false && in_array($id, array_map('intval', json_decode($pf, true)['devs'] ?? []), true)) {
+    echo json_encode(['error' => 'ALARM PANIC aktywny — swiatlo zablokowane']); exit;
+}
 $ieee = $row['ieee'] ?? '';
 $name = $row['device'] ?? '';
 $topic = '';

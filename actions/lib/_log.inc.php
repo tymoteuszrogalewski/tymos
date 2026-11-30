@@ -26,6 +26,24 @@ function tymos_cisza_nocna() {
     return $h >= 23 || $h < $koniec;
 }
 
+/**
+ * ALARM PANIC (2026-11-29): gdy plik flagi istnieje, swiatla nalezy do petli panic_loop.php.
+ * Kazdy skrypt, ktory przelacza swiatla, sprawdza tymos_panic_active() i wtedy konczy / pomija swiatla.
+ * Plik na tmpfs (zero DB, mikrosekundy); tresc JSON {"mode":"disco|alarm","devs":[id,...]}.
+ */
+define('TYMOS_PANIC_FLAG', '/tmp/tymos/panic.on');
+
+function tymos_panic_active() {
+    return file_exists(TYMOS_PANIC_FLAG);
+}
+
+function tymos_panic_devs() {
+    $raw = @file_get_contents(TYMOS_PANIC_FLAG);
+    if ($raw === false) return [];
+    $d = json_decode($raw, true);
+    return array_map('intval', $d['devs'] ?? []);
+}
+
 function tymos_log($level, $message) {
     static $db = null;
     if ($db === false) return;
