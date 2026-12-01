@@ -97,6 +97,7 @@ CREATE TABLE `energa` (
   `kwh_pstryk` decimal(10,6) DEFAULT NULL,
   `kwh_energa_operator` decimal(10,6) DEFAULT NULL,
   `full_price_pstryk` decimal(10,6) DEFAULT NULL,
+  `full_price_pstryk_api` decimal(10,6) DEFAULT NULL,
   `cost_full_pstryk` decimal(10,4) DEFAULT NULL,
   `cost_energy_net_pstryk` decimal(10,6) DEFAULT NULL,
   `cost_full_g11` decimal(10,4) DEFAULT NULL,

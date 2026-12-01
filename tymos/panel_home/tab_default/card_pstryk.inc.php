@@ -25,6 +25,7 @@ $prices    = array_fill(0, 24, null);
 $usages    = array_fill(0, 24, null);
 $tomorrow  = array_fill(0, 24, null);
 $pstryk_est = array_fill(0, 24, null);
+$real      = array_fill(0, 24, null);   // rozowa linia: cena faktyczna (dystrybucja wg G12R), tylko gdy rozni sie od Pstryka
 $pLabels   = array_fill(0, 24, '');
 
 $pellet_prog = 0.42;
@@ -33,16 +34,22 @@ if ($db) {
     $sRes = $db->query("SELECT v FROM settings WHERE k='pellet_prog_grzalki' LIMIT 1");
     if ($sRes && ($sRow = $sRes->fetch_assoc())) $pellet_prog = (float)$sRow['v'];
 
-    // ceny (PLN/kWh)
+    // ceny (PLN/kWh). Slupki = cena z API Pstryka (full_price_pstryk_api). Okres przejsciowy G12R: Energa przelaczyla
+    // licznik na G12R, a Pstryk dalej liczy dystrybucje jak G11f — import_pstryk.php zapisuje w full_price_pstryk cene
+    // z dystrybucja wg strefy G12R, czyli to, co faktycznie placimy. Ta roznica = rozowa linia; gdy Pstryk sie
+    // przestawi, obie ceny beda rowne i linia sama zniknie.
     $res = $db->query("
-        SELECT HOUR(ts) AS h, full_price_pstryk
+        SELECT HOUR(ts) AS h, full_price_pstryk, full_price_pstryk_api
         FROM energa
         WHERE DATE(ts) = '$dateParam'
         ORDER BY h
     ");
     while ($row = $res->fetch_assoc()) {
         $h = (int)$row['h'];
-        $pv = (float)$row['full_price_pstryk'];
+        if ($row['full_price_pstryk'] === null) continue;
+        $eff = (float)$row['full_price_pstryk'];
+        $pv  = $row['full_price_pstryk_api'] !== null ? (float)$row['full_price_pstryk_api'] : $eff;
+        if (abs($eff - $pv) > 0.0005) $real[$h] = $eff;
         $prices[$h] = ($h === $curHour) ? ['v' => $pv, 'mark' => true] : $pv;
         if ($h === $curHour) $pLabels[$h] = number_format($pv, 2, '.', '');
     }
@@ -128,7 +135,7 @@ foreach ($pwrBands as $color => $data) {
 // Sufit osi cen podniesiony o 18% (bylo 10%): slupki nie wchodza pod pasek mocy (2,5%), a etykieta
 // nad slupkiem biezacej godziny (~22 px) miesci sie nawet przy najdrozszej godzinie, bo gorny margines zmalal do 14.
 $priceVals = [];
-foreach (array_merge($prices, $tomorrow, $pstryk_est) as $v) {
+foreach (array_merge($prices, $tomorrow, $pstryk_est, $real) as $v) {
     if (is_array($v)) $v = $v['v'] ?? null;
     if ($v !== null) $priceVals[] = (float)$v;
 }
@@ -181,6 +188,14 @@ $chart = chart_render([
             'color'      => '#2288ee',
             'line_width' => 1,
             'dash'       => 4,
+            'null_gap'   => true,
+        ],
+        [
+            'data'       => $real,
+            'type'       => 'line',
+            'yaxis'      => 0,
+            'color'      => '#ff5fb0',
+            'line_width' => 2,
             'null_gap'   => true,
         ],
         [

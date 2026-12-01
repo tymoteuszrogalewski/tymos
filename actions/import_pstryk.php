@@ -39,6 +39,27 @@ $RATES = [
     ],
 ];
 
+// Dystrybucja w cenie godzinowej. Od G12R_FROM licznik jest w taryfie G12R (Moj Licznik: tariffName=G12R, strefy
+// od 26.11.2026 14:00; wniosek usera zrealizowany przez Energa od reki). Pstryk do czasu aktualizacji u siebie liczy
+// dystrybucje plasko jak G11f (pricing.dist_price = 0,0951), wiec full_price z API jest zanizone w szczycie i zawyzone
+// poza nim. Dopoki API zwraca 0,0951, podmieniamy skladnik dystrybucji na strefe G12R; gdy Pstryk zacznie podawac
+// inny dist_price, bierzemy cene z API bez zmian. Surowa cena z API -> full_price_pstryk_api.
+const G12R_FROM         = '2026-11-26 14:00:00';
+const DIST_G11F         = 0.0951;   // netto zl/kWh wg Pstryka (zmienny G11f + jakosciowa + OZE + kogeneracja)
+const DIST_G12R_PEAK    = 0.4074;   // 0,3640 + 0,0331 + 0,0073 + 0,0030 (taryfa Energa-Operator 2026)
+const DIST_G12R_OFFPEAK = 0.1316;   // 0,0882 + 0,0434
+
+// Strefy G12R tak, jak rozlicza je Energa (Moj Licznik 27-30.11.2026): pozaszczyt 13-16 i 22-7 KAZDEGO dnia,
+// takze w sobote i niedziele. Swieta niezweryfikowane (pierwsze bedzie 24-26.12).
+function energa_g12r_offpeak(string $ts_local): bool {
+    $h = (int)date('G', strtotime($ts_local));
+    return $h >= 22 || $h < 7 || ($h >= 13 && $h < 16);
+}
+function dist_net(string $ts_local): float {
+    if ($ts_local < G12R_FROM) return DIST_G11F;
+    return energa_g12r_offpeak($ts_local) ? DIST_G12R_OFFPEAK : DIST_G12R_PEAK;
+}
+
 // Stawki i oplaty stale/godzine dla KONKRETNEJ godziny (rok i miesiac wiersza, nie "dzis" — wczesniej import
 // bral date('Y') i date('t'), przez co wiersze ze stycznia liczone w lutym mialy zle stale, a stare wiersze
 // nigdy nie widzialy zmienionych stawek).
@@ -279,13 +300,18 @@ foreach ($data['frames'] as $frame) {
     if ($full_price !== null) {
         // Przyszle ceny (jutro+) = NULL jesli jutrzejsze sa samymi zerami
         if ($ts_date > $today && $tomorrow_all_zero) {
-            db_query("INSERT INTO energa (ts, full_price_pstryk) VALUES ('$ts_local',NULL) ON DUPLICATE KEY UPDATE full_price_pstryk=NULL");
+            db_query("INSERT INTO energa (ts, full_price_pstryk, full_price_pstryk_api) VALUES ('$ts_local',NULL,NULL) ON DUPLICATE KEY UPDATE full_price_pstryk=NULL, full_price_pstryk_api=NULL");
         // Pusty frame DST (full_price=0 + is_cheap=null) -> NULL
         } elseif ($full_price == 0 && $is_cheap === null) {
-            db_query("INSERT INTO energa (ts, full_price_pstryk) VALUES ('$ts_local',NULL) ON DUPLICATE KEY UPDATE full_price_pstryk=NULL");
+            db_query("INSERT INTO energa (ts, full_price_pstryk, full_price_pstryk_api) VALUES ('$ts_local',NULL,NULL) ON DUPLICATE KEY UPDATE full_price_pstryk=NULL, full_price_pstryk_api=NULL");
         } else {
-            $fp = round((float)$full_price, 6);
-            db_query("INSERT INTO energa (ts, full_price_pstryk) VALUES ('$ts_local',$fp) ON DUPLICATE KEY UPDATE full_price_pstryk=$fp");
+            $fp     = round((float)$full_price, 6);
+            $dist   = isset($pricing['dist_price']) ? (float)$pricing['dist_price'] : null;
+            $fp_eff = ($dist !== null && abs($dist - DIST_G11F) < 0.00001)
+                    ? round($fp + (dist_net($ts_local) - $dist) * 1.23, 6)
+                    : $fp;
+            db_query("INSERT INTO energa (ts, full_price_pstryk, full_price_pstryk_api) VALUES ('$ts_local',$fp_eff,$fp)
+                      ON DUPLICATE KEY UPDATE full_price_pstryk=$fp_eff, full_price_pstryk_api=$fp");
             $count_price++;
         }
     }
@@ -341,14 +367,18 @@ foreach ($tge_sessions as $session) {
         continue;
     }
 
-    // Parsuj tbody
-    if (!preg_match('/<tbody>(.*?)<\/tbody>/s', $html, $m)) {
-        echo "TGE: brak tbody (session $session)\n";
+    // Parsuj tbody — strona ma kilka tabel (inne bywaja PRZED godzinowa), bierzemy te z etykietami _HXX
+    preg_match_all('/<tbody>(.*?)<\/tbody>/s', $html, $m);
+    $tbody = '';
+    foreach ($m[1] as $t) {
+        if (preg_match('/\d{4}-\d{2}-\d{2}_H\d{2}/', $t)) { $tbody = $t; break; }
+    }
+    if ($tbody === '') {
+        tymos_log('WARN', "TGE: brak tabeli godzinowej (session {$session}) — zmiana strony tge.pl?");
         sleep(3);
         continue;
     }
 
-    $tbody = $m[1];
     preg_match_all('/<tr[^>]*>(.*?)<\/tr>/s', $tbody, $rows);
     $count_tge = 0;
 
@@ -375,8 +405,8 @@ foreach ($tge_sessions as $session) {
             $fixing = (float)$fixing_raw;
             // PLN/MWh -> PLN/kWh
             $price_kwh = round($fixing / 1000, 6);
-            // (fixing1 + dystrybucja 0.0951 + marza 0.08 + akcyza 0.005) * VAT 1.23
-            $price_est = round(($fixing / 1000 + 0.1801) * 1.23, 6);
+            // (fixing1 + dystrybucja wg strefy + marza 0.08 + akcyza 0.005) * VAT 1.23
+            $price_est = round(($fixing / 1000 + dist_net($ts) + 0.085) * 1.23, 6);
             db_query("INSERT INTO energa (ts, fixing1_tge, full_price_pstryk_est) VALUES ('$ts',$price_kwh,$price_est) ON DUPLICATE KEY UPDATE fixing1_tge=$price_kwh, full_price_pstryk_est=$price_est");
             $count_tge++;
         }
