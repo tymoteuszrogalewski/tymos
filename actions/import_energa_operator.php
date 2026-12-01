@@ -3,7 +3,7 @@
 /**
  * energa_operator_import.php — pobiera zuzycie kWh z Energa MojLicznik
  * Zapisuje do tabeli: energa, kolumna: kwh_energa_operator
- * Harmonogram: co 2h nieparzyste o :05 (cron.d/tymos)
+ * Harmonogram: akcja 39, co 2h nieparzyste; domyslnie ostatnie 3 dni, argumenty [od] [do] = backfill
  */
 
 require_once __DIR__ . '/lib/_log.inc.php';
@@ -14,8 +14,14 @@ $ENERGA_METER = ENERGA_OPERATOR_METER;
 $COOKIE_JAR   = '/tmp/energa_cookie.txt';
 $USER_AGENT   = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15';
 
-$yesterday = gmdate('Y-m-d', time() - 86400);
-$today     = gmdate('Y-m-d');
+// Default: last 3 days (Warsaw). Backfill: php import_energa_operator.php 2026-11-26 2026-11-30
+$tz   = new DateTimeZone('Europe/Warsaw');
+$from = new DateTime($argv[1] ?? '-2 days', $tz);
+$to   = new DateTime($argv[2] ?? ($argv[1] ?? 'today'), $tz);
+$days = [];
+for ($d = clone $from; $d->format('Y-m-d') <= $to->format('Y-m-d'); $d->modify('+1 day')) {
+    $days[] = $d->format('Y-m-d');
+}
 
 $db = new mysqli(DB_HOST, DB_USER, DB_PASS, DB_TYM, DB_PORT);
 if ($db->connect_error) { tymos_log('ERROR', 'DB connect: ' . $db->connect_error); exit(1); }
@@ -75,7 +81,7 @@ if (strpos($login_resp, 'captcha') !== false) {
 }
 
 // ===== FETCH + STORE =====
-foreach ([$yesterday, $today] as $day) {
+foreach ($days as $day) {
     $dt = new DateTime($day, new DateTimeZone('Europe/Warsaw'));
     $ms = $dt->getTimestamp() * 1000;
 
@@ -110,8 +116,10 @@ foreach ([$yesterday, $today] as $day) {
     $count = 0;
 
     foreach ($frames as $frame) {
-        $kwh = $frame['zones'][0] ?? null;
-        if ($kwh === null) continue;
+        // Multi-zone tariff (G12 etc.): each hour has value only in its own zone, others null
+        $vals = array_filter($frame['zones'] ?? [], fn($v) => $v !== null);
+        if (!$vals) continue;
+        $kwh = array_sum($vals);
 
         $tm_s = (int)($frame['tm'] / 1000);
         $ts_local = (new DateTime("@$tm_s"))->setTimezone(new DateTimeZone('Europe/Warsaw'));
