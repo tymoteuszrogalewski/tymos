@@ -9,9 +9,10 @@
  * Jak:
  *   1. W CZUWANIU (settings:/system/hostPower = false) ustawiamy START_VOL z wyprzedzeniem — wieza
  *      wlacza sie juz z ta glosnoscia, bez glosnych pierwszych sekund.
- *   2. Przy PRZEJSCIU czuwanie -> wlaczona ustawiamy START_VOL jeszcze raz, na wypadek gdyby wieza przy
- *      wlaczaniu przywracala wlasna, stara glosnosc. Tu opoznienie do minuty (cron).
- * Poprzedni stan zasilania w helperze hifi_host_power.
+ *   2. Po WLACZENIU glosnosci NIE ruszamy. Wczesniej przy przejsciu czuwanie -> wlaczona ustawialismy
+ *      START_VOL jeszcze raz, ale z opoznieniem do minuty (cron) — kasowalo to glosnosc podkrecona przez
+ *      usera zaraz po wlaczeniu (2026-12-09). Wieza i tak startuje z glosnoscia ustawiona w czuwaniu.
+ * Ostatni stan zasilania w helperze hifi_host_power (podglad w adminie).
  *
  * Brak odczytu (wieza nie odpowiada, np. odlaczona od pradu): NIC nie robimy i nie zmieniamy zapamietanego
  * stanu — po powrocie zadziala zwykla logika.
@@ -41,12 +42,7 @@ if ($prev !== $now) {
              . "ON DUPLICATE KEY UPDATE value='{$now}'");
 }
 
-$why = null;
-if (!$on && $v !== START_VOL)                 $why = 'czuwanie';
-elseif ($on && $prev === '0' && $v !== START_VOL) $why = 'wlaczenie';
-// Wlaczenie przez TV (OPT) ma wlasna glosnosc HIFI_VOL_TV (tv_hifi_watch.php) — nie nadpisujemy jej.
-if ($why === 'wlaczenie' && hifi_source() === 'opt') { logMsg("wlaczona na OPT (TV), glosnosc {$v} - zostawiam"); exit(0); }
-
+$why = (!$on && $v !== START_VOL) ? 'czuwanie' : null;
 if ($why === null) { logMsg(($on ? 'wlaczona' : 'czuwanie') . ", glosnosc {$v} - bez zmian"); exit(0); }
 
 $ok = hifi_set('player:volume', ['type' => 'i32_', 'i32_' => START_VOL]);
