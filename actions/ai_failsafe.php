@@ -48,6 +48,9 @@ $TARGETS = [
     850 => ['label' => 'Liwia Grzejnik', 'safe' => 'OFF', 'sensors' => [
         ['tab' => 'device849', 'col' => 'temperature', 'label' => 'Liwia Temperatura', 'max' => 120],
     ]],
+    1197 => ['label' => 'Salon Grzejnik', 'safe' => 'OFF', 'sensors' => [
+        ['tab' => 'device684', 'col' => 'temperature', 'label' => 'Salon Temperatura', 'max' => 240],
+    ]],
     16 => ['label' => 'Nagrzewnica', 'safe' => 'OFF', 'sensors' => [
         ['tab' => 'device684', 'col' => 'temperature', 'label' => 'Salon Temperatura', 'max' => 240],
     ]],
