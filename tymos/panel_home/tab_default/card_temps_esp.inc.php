@@ -12,6 +12,29 @@ $tcols = [
     'exhaust' => ['col' => 'exhaust_air_temperature',  'hum' => 'exhaust_air_humidity',  'color' => '#8899aa'],
 ];
 
+// SNZB-02P reports only on change: with a steady temperature (heater running evenly) it can stay
+// silent for hours, which left holes in the hourly chart. Carry the last value forward through
+// empty buckets, at most $maxGap buckets (longer silence = sensor really gone), never past $lastIdx (now).
+if (!function_exists('_esp_ffill')) {
+function _esp_ffill(array $a, ?float $seed, int $lastIdx, int $maxGap = 6): array {
+    $prev = $seed; $run = 0;
+    $n = min(count($a) - 1, $lastIdx);
+    for ($i = 0; $i <= $n; $i++) {
+        if ($a[$i] !== null) { $prev = $a[$i]; $run = 0; continue; }
+        if ($prev !== null && ++$run <= $maxGap) $a[$i] = $prev;
+    }
+    return $a;
+}
+
+// Last PostHeater reading in the 6 h before $start, to seed the first buckets of the period.
+function _esp_seed($db, int $dev, string $start, string $col): ?float {
+    $r = $db->query("SELECT {$col} AS v FROM device{$dev} WHERE ts < '{$start}' AND ts >= '{$start}' - INTERVAL 6 HOUR
+                     AND {$col} IS NOT NULL ORDER BY ts DESC LIMIT 1");
+    $row = $r ? $r->fetch_assoc() : null;
+    return $row ? (float)$row['v'] : null;
+}
+}
+
 function _esp_enthalpy($t, $rh) {
     if ($t === null || $rh === null) return null;
     $ps = 610.78 * exp($t * 17.27 / ($t + 237.3));
@@ -104,6 +127,10 @@ if ($view === 'daily') {
         $raw['postheater'][$h] = $r['t'] !== null ? (float)$r['t'] : null;
         $raw['postheater_h'][$h] = $r['hu'] !== null ? (float)$r['hu'] : null;
     }
+    $lastIdx = ($dateParam === $today) ? (int)date('G') : 23;
+    $start = $dateParam . ' 00:00:00';
+    $raw['postheater']   = _esp_ffill($raw['postheater'],   _esp_seed($db, $DEV_POSTHEATER, $start, 'temperature'), $lastIdx);
+    $raw['postheater_h'] = _esp_ffill($raw['postheater_h'], _esp_seed($db, $DEV_POSTHEATER, $start, 'humidity'), $lastIdx);
 
     $series = _esp_build_series($raw, $tcols);
 
@@ -144,6 +171,10 @@ if ($view === 'daily') {
             }
         }
     }
+    $lastIdx = ((int)date('j') - 1) * 24 + (int)date('G');
+    $start = date('Y-m-01') . ' 00:00:00';
+    $raw['postheater']   = _esp_ffill($raw['postheater'],   _esp_seed($db, $DEV_POSTHEATER, $start, 'temperature'), $lastIdx);
+    $raw['postheater_h'] = _esp_ffill($raw['postheater_h'], _esp_seed($db, $DEV_POSTHEATER, $start, 'humidity'), $lastIdx);
 
     $series = _esp_build_series($raw, $tcols);
 

@@ -160,6 +160,17 @@
         try { $.get('api.php?action=js_log&level=' + level + '&msg=' + encodeURIComponent(msg)); } catch(e) {}
     }
 
+    // A deferred notification older than this is dropped instead of played. Without it a laptop
+    // (or iPad) woken from sleep played e.g. "pranie zakonczone" from long ago: the sound waited
+    // in the resume()/decode queue while the AudioContext was suspended.
+    var _STALE_MS = 60000;
+    function _stale(queuedAt, what) {
+        var age = Date.now() - queuedAt;
+        if (age <= _STALE_MS) return false;
+        _jsLog('INFO', 'dzwiek ' + what + ' pominiety, zalegly ' + Math.round(age / 1000) + ' s');
+        return true;
+    }
+
     function _mp3Play(url, vol) {
         function fire() {
             if (!_ctx || _ctx.state !== 'running') {
@@ -178,7 +189,9 @@
             if (!buf || buf === 'loading') {
                 _jsLog('WARN', 'mp3 play ' + url + ' bufor niegotowy: ctx=' + (_ctx ? _ctx.state : 'none')
                              + ' raw=' + _mp3StateStr(_mp3Raw[url]) + ' buf=' + _mp3StateStr(buf));
-                _mp3Wait[url] = fire; _mp3Load(url); return;
+                var queuedAt = Date.now();
+                _mp3Wait[url] = function() { if (!_stale(queuedAt, url)) fire(); };
+                _mp3Load(url); return;
             }
             fire();
         };
@@ -279,7 +292,8 @@
             // wisi w kolejce i odpala sie dopiero po pierwszym dotknieciu ekranu. Bez tego logu
             // bylo to calkowicie niewidoczne z serwera (cichy zgon powiadomienia).
             _jsLog('WARN', 'dzwiek ' + name + ' czeka na dotkniecie ekranu, ctx=' + _ctx.state);
-            _ctx.resume().then(function() { _sounds[name](); }).catch(function() {});
+            var queuedAt = Date.now();
+            _ctx.resume().then(function() { if (!_stale(queuedAt, name)) _sounds[name](); }).catch(function() {});
         }
     }
 
