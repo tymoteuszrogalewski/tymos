@@ -30,7 +30,7 @@ $defaultPanel = array_key_first($panels);
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <title>TymOS</title>
-<script src="js/jquery.min.js?x=<?= date('YmdHis') ?>"></script>
+<script src="js/jquery.min.js?v=<?= filemtime(__DIR__ . '/js/jquery.min.js') ?>"></script>
 <style>
 <?php include __DIR__ . '/index/style.inc.css'; ?>
 <?php include __DIR__ . '/index/style_admin.inc.css'; ?>

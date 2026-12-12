@@ -26,7 +26,7 @@ apt update
 apt install -y \
     apache2 mariadb-server mosquitto mosquitto-clients \
     php php-cli php-mysqli php-curl php-mbstring php-gd \
-    libapache2-mod-php \
+    php-fpm \
     python3 python3-venv python3-pip \
     nodejs npm \
     git rsync curl wget \
@@ -42,6 +42,9 @@ for f in \
     systemd/system/tymos-onvif-bridge.service \
     systemd/system/tymos-blebox-bridge.service \
     systemd/system/tymos-esphome-bridge.service \
+    systemd/system/apache2.service.d/override.conf \
+    systemd/system/php8.4-fpm.service.d/override.conf \
+    php/8.4/fpm/pool.d/zz-tymos.conf \
     sudoers.d/tymos-daemons \
     mosquitto/conf.d/tymos.conf \
     tmpfiles.d/tymos.conf
@@ -101,13 +104,16 @@ fi
 echo "[9/9] crontab + services..."
 [ -f crontab-root.txt ] && crontab crontab-root.txt
 
-a2enmod ssl rewrite proxy proxy_http headers 2>/dev/null || true
+# HTTP/2 needs mpm_event + php-fpm (mpm_prefork + mod_php cannot do h2)
+a2dismod php8.4 mpm_prefork 2>/dev/null || true
+a2enmod mpm_event proxy_fcgi setenvif http2 ssl rewrite proxy proxy_http headers deflate 2>/dev/null || true
+a2enconf php8.4-fpm 2>/dev/null || true
 
 systemctl daemon-reload
-systemctl enable apache2 mariadb mosquitto cron
+systemctl enable apache2 php8.4-fpm mariadb mosquitto cron
 systemctl enable tymos-mqtt-listener tymos-onvif-bridge tymos-blebox-bridge tymos-esphome-bridge 2>/dev/null || true
 
-systemctl restart apache2 mariadb mosquitto
+systemctl restart php8.4-fpm apache2 mariadb mosquitto
 
 echo ""
 echo "=== Restore zakonczony ==="

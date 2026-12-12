@@ -39,7 +39,7 @@ header('Content-Type: text/html; charset=UTF-8');
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <title>TymOS</title>
-<script src="js/jquery.min.js?x=<?= date('YmdHis') ?>"></script>
+<script src="js/jquery.min.js?v=<?= filemtime(__DIR__ . '/js/jquery.min.js') ?>"></script>
 <style>
   html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #1a1a1a; }
   #uiFrame   { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block; }

@@ -1,3 +1,6 @@
+# HTTP/2 (mpm_event + php-fpm + mod_http2): one TLS connection per client instead of ~6.
+Protocols h2 http/1.1
+
 <VirtualHost *:80>
     ServerName tymos.local
     ServerAlias tymos {{TYMOS_IP_LAN}} {{TYMOS_HOST_VPN}}
