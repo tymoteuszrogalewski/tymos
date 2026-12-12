@@ -106,6 +106,13 @@ if [ -f pip-freeze.txt ] && [ -d /opt/tymos ]; then
     /opt/tymos/venv/bin/pip install -r pip-freeze.txt || echo "  UWAGA: niektore pakiety pip moga wymagac recznej instalacji"
 fi
 
+# 8b. OpenCV venv (venv-cv) + ONNX models for face/plate recognition — not in the archive,
+# rebuilt by face_setup.sh (pinned from pip-freeze-cv.txt, models downloaded and sha256-checked).
+if [ -x /opt/tymos/utils/face_setup.sh ]; then
+    echo "[8b/9] venv-cv + modele ONNX..."
+    bash /opt/tymos/utils/face_setup.sh "$PWD/pip-freeze-cv.txt" || echo "  UWAGA: face_setup.sh nie przeszedl — twarze/tablice nie beda dzialac, uruchom go recznie"
+fi
+
 # 9. Crontab + uslugi
 echo "[9/9] crontab + services..."
 [ -f crontab-root.txt ] && crontab crontab-root.txt

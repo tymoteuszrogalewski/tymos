@@ -46,6 +46,8 @@ tar czf opt-tymos.tar.gz \
   --exclude='tymos/backup' \
   --exclude='tymos/log' \
   --exclude='tymos/venv' \
+  --exclude='tymos/venv-cv' \
+  --exclude='tymos/faces/*.onnx' \
   --exclude='tymos/.esphome/build' \
   --exclude='tymos/.esphome/external_components' \
   --exclude='tymos/.esphome/packages' \
@@ -70,6 +72,10 @@ fi
 # 7. Meta — wersje pakietow, system info
 dpkg -l > dpkg-list.txt
 [ -x /opt/tymos/venv/bin/pip ] && /opt/tymos/venv/bin/pip freeze > pip-freeze.txt
+# venv-cv (OpenCV, ~100 MB) and the ONNX models in faces/ (~77 MB, official opencv_zoo files) are not
+# archived: restore.sh rebuilds both with utils/face_setup.sh (pinned versions below, sha256-checked
+# models). Face photos and embeddings.json in faces/ ARE archived.
+[ -x /opt/tymos/venv-cv/bin/pip ] && /opt/tymos/venv-cv/bin/pip freeze --local > pip-freeze-cv.txt
 crontab -l > crontab-root.txt 2>/dev/null || true
 cat /etc/debian_version > debian-version.txt
 hostname > hostname.txt
