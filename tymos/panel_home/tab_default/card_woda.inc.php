@@ -154,9 +154,7 @@
     });
   }
 
-  function poll(){
-    if (!$('#wda').length) return;
-    $.getJSON('api.php?action=klimat_state', function(d){
+  function apply(d){
       if (!d || !d.ok) return;
       hlMode('force_basen', d.force_basen, d.basen_on ? 'on' : 'off');
       hlMode('force_basen_swiatlo', d.force_basen_swiatlo, d.basen_swiatlo_on ? 'on' : 'off');
@@ -165,9 +163,14 @@
       hlToggle('irrigation_mode', _im);
       if (_im === 'manual') { $('#irr-manual').show(); hlManual(d.irrigation_zones); }
       else { $('#irr-manual').hide(); }
-    });
   }
-  poll();
+  function poll(){
+    if (!$('#wda').length) return;
+    $.getJSON('api.php?action=klimat_state', apply);
+  }
+  // First paint from state rendered with the card (card_initial_state) — no extra request after load.
+  var INIT = <?= json_encode(card_initial_state('klimat_state'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+  if (INIT && INIT.ok) apply(INIT); else poll();
   if (window.wdaPollTimer) clearInterval(window.wdaPollTimer);
   window.wdaPollTimer = setInterval(poll, 10000);
   if (typeof cardOnUnload === 'function') cardOnUnload(function() { clearInterval(window.wdaPollTimer); window.wdaPollTimer = null; });

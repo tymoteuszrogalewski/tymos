@@ -69,3 +69,33 @@ function panelDefaultTab(array $panelCfg, array $tabs): string {
     $valid = array_column($tabs, 'name');
     return $panelCfg['default_tab'] ?? ($valid[0] ?? '');
 }
+
+/**
+ * State for a card's first paint, computed in the same request instead of a separate
+ * api.php?action=... call right after the card arrives (one round trip less over VPN; buttons
+ * show the right state immediately). Runs api/<action>.inc.php in-process and returns its decoded
+ * JSON, or null — the card then simply falls back to its normal first poll.
+ * Only for DB-only state endpoints without exit/header side effects (klimat_state, termostat_state);
+ * NOT for ones that talk to devices on the network (hifi_state would delay the whole card).
+ */
+function card_initial_state(string $action, array $get = []): ?array {
+    global $db;
+    static $memo = [];
+    $key = $action . '?' . http_build_query($get);
+    if (array_key_exists($key, $memo)) return $memo[$key];
+    $file = __DIR__ . "/../api/{$action}.inc.php";
+    if (!$db || !is_file($file)) return $memo[$key] = null;
+    $saved = $_GET;
+    $_GET  = $get + $_GET;
+    ob_start();
+    try {
+        include $file;   // each (action, params) runs once per request ($memo), so helper functions are declared once
+    } catch (Throwable $e) {
+        // the card still works through its normal poll
+    } finally {
+        $out  = ob_get_clean();
+        $_GET = $saved;
+    }
+    $d = json_decode((string)$out, true);
+    return $memo[$key] = (is_array($d) ? $d : null);
+}

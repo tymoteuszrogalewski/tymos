@@ -131,23 +131,36 @@ if ($db) { $db->select_db('tymos'); }
   function grp(key){ return $k.find('.seg[data-key="' + key + '"] .seg-btn'); }
   // Toggle bez Auto (piec/podlewanie): tylko wybrany=.on.
   function hlToggle(key, cur){ var $g = grp(key); $g.removeClass('on cur'); $g.filter('[data-val="' + cur + '"]').addClass('on'); }
+  function applyTermo(ent, d){
+    if (!d) return;
+    if (d.temp   != null && !isNaN(parseFloat(d.temp))) $('#th-' + ent + '-cur').text(parseFloat(d.temp).toFixed(1).replace('.', ',') + '°');
+    if (d.target != null) $('#th-' + ent + '-tgt').text(parseFloat(d.target).toFixed(1).replace('.', ','));
+  }
+  function applyKlimat(d){
+    if (!d || !d.ok) return;
+    hlToggle('tryb_klimatu', d.tryb_klimatu);
+    sezonSub(d.tryb_klimatu);
+    hlToggle('piec_wlaczony', d.piec);
+  }
   function poll(){
     if (!$('#klm').length) return;
     ['salon', 'liwia'].forEach(function(ent){
-      $.getJSON('api.php?action=termostat_state&entity=' + ent, function(d){
-        if (!d) return;
-        if (d.temp   != null && !isNaN(parseFloat(d.temp))) $('#th-' + ent + '-cur').text(parseFloat(d.temp).toFixed(1).replace('.', ',') + '°');
-        if (d.target != null) $('#th-' + ent + '-tgt').text(parseFloat(d.target).toFixed(1).replace('.', ','));
-      });
+      $.getJSON('api.php?action=termostat_state&entity=' + ent, function(d){ applyTermo(ent, d); });
     });
-    $.getJSON('api.php?action=klimat_state', function(d){
-      if (!d || !d.ok) return;
-      hlToggle('tryb_klimatu', d.tryb_klimatu);
-      sezonSub(d.tryb_klimatu);
-      hlToggle('piec_wlaczony', d.piec);
-    });
+    $.getJSON('api.php?action=klimat_state', applyKlimat);
   }
-  poll();
+  // First paint from state rendered with the card (card_initial_state) — no extra requests right
+  // after load. Anything missing falls back to a normal poll.
+  var INIT = <?= json_encode([
+      'klimat' => card_initial_state('klimat_state'),
+      'salon'  => card_initial_state('termostat_state', ['entity' => 'salon']),
+      'liwia'  => card_initial_state('termostat_state', ['entity' => 'liwia']),
+  ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+  if (INIT.klimat && INIT.salon && INIT.liwia) {
+    applyTermo('salon', INIT.salon); applyTermo('liwia', INIT.liwia); applyKlimat(INIT.klimat);
+  } else {
+    poll();
+  }
   if (window.klmPollTimer) clearInterval(window.klmPollTimer);
   window.klmPollTimer = setInterval(poll, 10000);
   if (typeof cardOnUnload === 'function') cardOnUnload(function() { clearInterval(window.klmPollTimer); window.klmPollTimer = null; });
