@@ -20,6 +20,25 @@ require_once __DIR__ . '/lib/_log.inc.php';
 $STREAMS = ['doorbell_sd', 'parking_sd', 'basen_hd'];
 
 $DEST_DIR = '/tmp/tymos';
+
+// Light copy of each snapshot for the UI (poster under <video>, camera tiles, roller blind window):
+// WebP, max 960 px wide, q60. Measured 2026-12-12 at dusk: basen_hd 159 -> 32 kB, parking_sd 121 -> 74 kB,
+// doorbell_sd 33 -> 20 kB — the kiosk/phone over VPN starts faster. ~90 ms CPU per frame on the Pi.
+// The full JPG stays for everything else. Failure here never touches the JPG (UI falls back to it).
+const WEBP_MAX_W   = 960;
+const WEBP_QUALITY = 60;
+function snapshot_webp(string $jpg, string $final): void
+{
+    $img = @imagecreatefromstring($jpg);
+    if (!$img) return;
+    if (imagesx($img) > WEBP_MAX_W) {
+        $scaled = imagescale($img, WEBP_MAX_W, -1, IMG_BICUBIC);
+        if ($scaled) $img = $scaled;
+    }
+    $tmp = "{$final}.tmp";
+    if (!@imagewebp($img, $tmp, WEBP_QUALITY)) { @unlink($tmp); return; }
+    if (!@rename($tmp, $final)) @unlink($tmp);
+}
 $GO2RTC   = 'http://127.0.0.1:1984/api/frame.jpeg';
 
 // Cron granulacja = 1 min, a chcemy snapshot co 10s — w jednym uruchomieniu
@@ -43,6 +62,7 @@ for ($i = 0; $i < $ITERATIONS; $i++) {
         $tmp   = "{$final}.tmp";
         if (@file_put_contents($tmp, $jpg) === false) { $total_fail++; $fail_per_stream[$stream]++; continue; }
         if (!@rename($tmp, $final)) { @unlink($tmp); $total_fail++; $fail_per_stream[$stream]++; continue; }
+        snapshot_webp($jpg, "{$DEST_DIR}/snap_{$stream}.webp");
     }
     if ($i < $ITERATIONS - 1) sleep($INTERVAL);
 }

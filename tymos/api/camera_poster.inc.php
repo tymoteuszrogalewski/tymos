@@ -9,6 +9,11 @@ if (!is_file($file)) {
     $file = "/tmp/tymos/snap_{$alt}.jpg";
 }
 if (!is_file($file)) { http_response_code(404); exit; }
+// Light WebP copy (snapshot_refresh.php) — several times smaller, matters over VPN. Only when it is
+// not older than the JPG, so a stuck WebP generation never shows a stale frame.
+$type = 'image/jpeg';
+$webp = substr($file, 0, -4) . '.webp';
+if (is_file($webp) && filemtime($webp) >= filemtime($file)) { $file = $webp; $type = 'image/webp'; }
 header_remove('Cache-Control');
 header_remove('Pragma');
 header_remove('Expires');
@@ -17,5 +22,5 @@ header('Last-Modified: ' . gmdate('D, d M Y H:i:s') . ' GMT');
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Cache-Control: post-check=0, pre-check=0', false);
 header('Pragma: no-cache');
-header('Content-Type: image/jpeg');
+header('Content-Type: ' . $type);
 readfile($file);

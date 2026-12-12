@@ -92,8 +92,8 @@ camera_render('doorbell_sd', '', true);
         var bh = Math.max(1.8, H * (100 - p) / 100);          // 1,8 = zwinieta roleta w skrzynce
         // W szybie WIDOK Z KAMERY OGRODU (snapshot co minute). Roleta to SCREEN (tkanina), wiec bez lameli:
         // przyciemnia obraz (naprawde 95%, rysowane 70% — przy 95 na ekranie wygladalo jak 100), a dol wyznacza niebieska belka (kolor "aktywny").
-        // Widac wprost, ile swiata zaslania. Snapshot z /snap (tmpfs, snapshot_refresh).
-        var snap = '/snap/snap_basen_hd.jpg?m=' + Math.floor(Date.now() / 60000);
+        // Widac wprost, ile swiata zaslania. Snapshot z /snap (tmpfs, snapshot_refresh; lekka kopia WebP 960 px).
+        var snap = '/snap/snap_basen_hd.webp?m=' + Math.floor(Date.now() / 60000);
         // PRZYCISKI NA OKNIE (2026-10-12, user): lewa szyba = w gore, prawa = w dol. Osobny rzad strzalek
         // zniknal, wiec roleta zajmuje polowe miejsca. Gdy silnik jedzie (strzalka niebieska), klik
         // w ktorakolwiek szybe ZATRZYMUJE — stop nie potrzebuje wlasnego przycisku.
