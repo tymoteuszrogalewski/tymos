@@ -74,6 +74,8 @@ camera_render('doorbell_sd', '', true);
         snapCur = u;
         var im = new Image();
         im.onload = function(){ if (snapCur === u) rol.style.backgroundImage = 'url("' + u + '")'; };
+        // No WebP copy yet (first seconds after boot, GD failure): fall back to the full JPG once.
+        im.onerror = function(){ if (snapCur === u && u.indexOf('.webp') !== -1) { snapCur = ''; snapLoad(u.replace('.webp', '.jpg')); } };
         im.src = u;
     }
 

@@ -45,6 +45,8 @@ for f in \
     systemd/system/apache2.service.d/override.conf \
     systemd/system/php8.4-fpm.service.d/override.conf \
     php/8.4/fpm/pool.d/zz-tymos.conf \
+    sysctl.d/90-tymos-net.conf \
+    modules-load.d/tymos-bbr.conf \
     sudoers.d/tymos-daemons \
     mosquitto/conf.d/tymos.conf \
     tmpfiles.d/tymos.conf
