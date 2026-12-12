@@ -51,3 +51,21 @@ function scanCards($panel, $tab) {
     }
     return $cards;
 }
+
+/**
+ * Layout answer for one panel/tab — the JSON cnt.php returns without `card=`.
+ * Shared with ui.php, which embeds the default panel's answer in the page so the first screen
+ * does not wait for an extra round trip (matters over VPN). `$tab` must already be validated.
+ */
+function panelLayoutData(string $panel, string $tab, array $tabs): array {
+    $layout    = [];
+    $indexFile = __DIR__ . "/../panel_{$panel}/tab_{$tab}/index.inc.php";
+    if (file_exists($indexFile)) $layout = include $indexFile;
+    return ['panel' => $panel, 'tab' => $tab, 'tabs' => $tabs, 'layout' => $layout];
+}
+
+/** Default tab of a panel (config `default_tab`, else the first tab). */
+function panelDefaultTab(array $panelCfg, array $tabs): string {
+    $valid = array_column($tabs, 'name');
+    return $panelCfg['default_tab'] ?? ($valid[0] ?? '');
+}

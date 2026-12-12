@@ -200,8 +200,20 @@
     // Pobierz liste i pliki od razu po zaladowaniu strony (dekodowanie dojdzie przy pierwszym
     // _unlock/keepalive), potem odswiezaj co 5 min — tyle wynosi opoznienie, z jakim kiosk zobaczy
     // lektora wgranego bez przeladowania. Nazwa nieznana z listy i tak zagra od razu (_play).
-    _mp3ListLoad();
-    setInterval(_mp3ListLoad, 300000);
+    // Started only once the UI frame has loaded (+3 s for its first cards): on a cold start over
+    // VPN the 1 MB of mp3 no longer competes with the first screen. Fallback 20 s if `load` never comes.
+    // A sound played before that still works — an unknown name is fetched and played on demand.
+    var _mp3Started = false;
+    function _mp3Start() {
+        if (_mp3Started) return;
+        _mp3Started = true;
+        _mp3ListLoad();
+        setInterval(_mp3ListLoad, 300000);
+    }
+    var _uiF = document.getElementById('uiFrame');
+    if (_uiF) _uiF.addEventListener('load', function() { setTimeout(_mp3Start, 3000); });
+    else _mp3Start();
+    setTimeout(_mp3Start, 20000);
 
     // Diagnostyka: 'ready' (zdekodowany) / 'fetched' (pobrany, czeka na ctx) / 'loading' / 'error' / 'none'
     window._tymosMp3State = function() {
@@ -303,8 +315,32 @@
     // Stan AudioContext dla diagnostyki (panel_home pokazuje red button gdy != running)
     window._tymosAudioState = function() { return _ctx ? _ctx.state : 'none'; };
 
+    // UI frame watchdog. A frame reload that hit a network gap (5G, VPN reconnecting, Apache restart)
+    // used to leave an error page in the frame until the next deploy. The poll below proves the
+    // network is back; if the frame then holds no live UI (marker window._tymosUiOk from ui.php),
+    // load it again. Not while a load is in progress (30 s grace), and at most every 10 s.
+    var _fr = { el: document.getElementById('uiFrame'), loading: true, since: Date.now(), retry: 0 };
+    if (_fr.el) _fr.el.addEventListener('load', function() { _fr.loading = false; });
+    function _frameLoad(url) {
+        _fr.loading = true; _fr.since = Date.now();
+        _fr.el.src = url;
+    }
+    function _frameOk() {
+        try { return !!(_fr.el.contentWindow && _fr.el.contentWindow._tymosUiOk); } catch (e) { return false; }
+    }
+    function _frameCheck() {
+        if (!_fr.el || _frameOk()) return;
+        var now = Date.now();
+        if (_fr.loading && now - _fr.since < 30000) return;
+        if (now - _fr.retry < 10000) return;
+        _fr.retry = now;
+        _jsLog('WARN', 'UI frame bez UI (blad ladowania) — ponawiam');
+        _frameLoad('ui.php?v=' + encodeURIComponent(_uiVer || '') + '&r=' + now);
+    }
+
     setInterval(function() {
         $.getJSON('api.php?action=tymos_sound_check', function(d) {
+            _frameCheck();
             if (d.id && d.id !== _lastId) {
                 if (d.sound) _play(d.sound);
                 _lastId = d.id;
@@ -315,7 +351,7 @@
             // location.replace na NOWY url (?v=...), a nie location.reload(): iOS w trybie
             // home-screen app potrafi obsluzyc reload z wlasnego snapshotu, zmiana URL to wyklucza.
             // JS jest include'owany server-side do index.php (brak osobnych <script src>), a index.php
-            // leci z no-store => swiezy HTML = swiezy JS. Mp3 maja wlasny cache-buster (_mp3Bust).
+            // leci z no-store => swiezy HTML = swiezy JS. Mp3 maja wersje w URL (mtime-rozmiar z listy).
             // UWAGA: po kazdym przeladowaniu AudioContext jest suspended do pierwszego dotyku (iOS) —
             // czerwony pasek #db_audio_ov to pokazuje i tap go odblokowuje.
             if (d.ver) {
@@ -331,7 +367,7 @@
                         if (_f) {
                             // Shell (index2.php): przeladuj TYLKO ramke. Dokument shella zyje dalej,
                             // wiec AudioContext nie ginie i nie trzeba dotykac ekranu.
-                            _f.src = 'ui.php?v=' + encodeURIComponent(d.ver);
+                            _frameLoad('ui.php?v=' + encodeURIComponent(d.ver));
                         } else {
                             // Klasyczny index.php bez ramki — pelne przeladowanie, audio wymaga tapniecia.
                             location.replace(location.pathname + '?v=' + encodeURIComponent(d.ver));

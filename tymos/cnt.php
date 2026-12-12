@@ -25,7 +25,7 @@ $panelCfg  = $panels[$panel];
 // --- walidacja tab ---
 $tabs      = scanTabs($panel);
 $validTabs = array_column($tabs, 'name');
-$defaultTab = $panelCfg['default_tab'] ?? ($validTabs[0] ?? '');
+$defaultTab = panelDefaultTab($panelCfg, $tabs);
 $tab       = $_GET['tab'] ?? $defaultTab;
 if (!in_array($tab, $validTabs, true)) $tab = $defaultTab;
 
@@ -49,16 +49,5 @@ if ($card !== '') {
 }
 
 // --- żądanie layoutu (brak card=) ---
-$layout   = [];
-$indexFile = __DIR__ . "/panel_{$panel}/tab_{$tab}/index.inc.php";
-if (file_exists($indexFile)) {
-    $layout = include $indexFile;
-}
-
 header('Content-Type: application/json; charset=UTF-8');
-echo json_encode([
-    'panel'  => $panel,
-    'tab'    => $tab,
-    'tabs'   => $tabs,
-    'layout' => $layout,
-]);
+echo json_encode(panelLayoutData($panel, $tab, $tabs));

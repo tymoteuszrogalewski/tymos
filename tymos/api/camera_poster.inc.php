@@ -14,6 +14,11 @@ if (!is_file($file)) { http_response_code(404); exit; }
 $type = 'image/jpeg';
 $webp = substr($file, 0, -4) . '.webp';
 if (is_file($webp) && filemtime($webp) >= filemtime($file)) { $file = $webp; $type = 'image/webp'; }
+// t=1: 192 px thumbnail for the camera switch tiles (same freshness rule, else the normal copy).
+if (!empty($_GET['t'])) {
+    $thumb = substr($file, 0, strrpos($file, '.')) . '_t.webp';
+    if (is_file($thumb) && filemtime($thumb) >= filemtime($file) - 1) { $file = $thumb; $type = 'image/webp'; }
+}
 header_remove('Cache-Control');
 header_remove('Pragma');
 header_remove('Expires');

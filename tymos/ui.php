@@ -18,6 +18,10 @@ header('Content-Type: text/html; charset=UTF-8');
 require_once __DIR__ . '/inc/panels.inc.php';
 $panels      = scanPanels();
 $defaultPanel = array_key_first($panels);
+// Default panel's layout embedded in the page (same data as cnt.php?panel=...): the first screen
+// starts loading its cards without waiting for one more request. Used once, see loadPanel().
+$bootTabs   = scanTabs($defaultPanel);
+$bootLayout = panelLayoutData($defaultPanel, panelDefaultTab($panels[$defaultPanel], $bootTabs), $bootTabs);
 ?><!DOCTYPE html>
 <html lang="pl">
 <head>
@@ -90,12 +94,16 @@ include __DIR__ . '/index/admin_devices_js.inc.js';
 })();
 
 // --- start ---
+var _bootLayout = <?= json_encode($bootLayout, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 (function() {
     var savedPanel, savedTab;
     try { savedPanel = localStorage.getItem('tymos_panel'); savedTab = localStorage.getItem('tymos_tab'); } catch(e) {}
     var startPanel = savedPanel || '<?= $defaultPanel ?>';
     loadPanel(startPanel, savedTab || null);
 })();
+// Marker for the shell (index.php): this document really is TymOS UI, not an error page left after
+// a failed load. Last statement of the page, so a page cut off halfway does not set it.
+window._tymosUiOk = 1;
 </script>
 </body>
 </html>

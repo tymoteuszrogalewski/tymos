@@ -38,8 +38,9 @@ function loadPanel(panel, tab) {
 
     var url = 'cnt.php?panel=' + encodeURIComponent(panel);
     if (tab) url += '&tab=' + encodeURIComponent(tab);
+    var gen = renderGen;
 
-    $.getJSON(url, function(data) {
+    function apply(data) {
         currentTab = data.tab;
         try { localStorage.setItem('tymos_panel', panel); localStorage.setItem('tymos_tab', data.tab); } catch(e) {}
         renderSubMenu(panel, data.tabs, data.tab);
@@ -49,6 +50,19 @@ function loadPanel(panel, tab) {
         if (panel === 'admin' && typeof _adminRestoreState === 'function') {
             _adminRestoreState(data.tab, prevPanel === 'admin');
         }
+    }
+
+    // First screen: the layout embedded by ui.php (no extra round trip). Used once only, so any
+    // later navigation always asks the server for a fresh layout.
+    var boot = window._bootLayout;
+    window._bootLayout = null;
+    if (boot && boot.panel === panel && (!tab || tab === boot.tab)) { apply(boot); return; }
+
+    $.getJSON(url, apply).fail(function() {
+        // Network hiccup (5G, VPN reconnecting) used to leave an empty screen until a manual reload.
+        // Retry while this is still the panel the user wants (no newer loadPanel since).
+        if (gen !== renderGen) return;
+        setTimeout(function() { if (gen === renderGen) loadPanel(panel, tab); }, 2000);
     });
 }
 

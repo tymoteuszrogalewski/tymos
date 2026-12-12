@@ -27,7 +27,16 @@ $DEST_DIR = '/tmp/tymos';
 // The full JPG stays for everything else. Failure here never touches the JPG (UI falls back to it).
 const WEBP_MAX_W   = 960;
 const WEBP_QUALITY = 60;
-function snapshot_webp(string $jpg, string $final): void
+// Thumbnail for the camera switch tiles (92x52 CSS px, 2x retina): ~3-5 kB instead of the 960 px copy.
+const THUMB_W       = 192;
+const THUMB_QUALITY = 55;
+function snapshot_webp_write($img, string $final, int $quality): void
+{
+    $tmp = "{$final}.tmp";
+    if (!@imagewebp($img, $tmp, $quality)) { @unlink($tmp); return; }
+    if (!@rename($tmp, $final)) @unlink($tmp);
+}
+function snapshot_webp(string $jpg, string $final, string $thumb): void
 {
     $img = @imagecreatefromstring($jpg);
     if (!$img) return;
@@ -35,9 +44,9 @@ function snapshot_webp(string $jpg, string $final): void
         $scaled = imagescale($img, WEBP_MAX_W, -1, IMG_BICUBIC);
         if ($scaled) $img = $scaled;
     }
-    $tmp = "{$final}.tmp";
-    if (!@imagewebp($img, $tmp, WEBP_QUALITY)) { @unlink($tmp); return; }
-    if (!@rename($tmp, $final)) @unlink($tmp);
+    snapshot_webp_write($img, $final, WEBP_QUALITY);
+    $small = imagescale($img, THUMB_W, -1, IMG_BICUBIC);
+    if ($small) snapshot_webp_write($small, $thumb, THUMB_QUALITY);
 }
 $GO2RTC   = 'http://127.0.0.1:1984/api/frame.jpeg';
 
@@ -62,7 +71,7 @@ for ($i = 0; $i < $ITERATIONS; $i++) {
         $tmp   = "{$final}.tmp";
         if (@file_put_contents($tmp, $jpg) === false) { $total_fail++; $fail_per_stream[$stream]++; continue; }
         if (!@rename($tmp, $final)) { @unlink($tmp); $total_fail++; $fail_per_stream[$stream]++; continue; }
-        snapshot_webp($jpg, "{$DEST_DIR}/snap_{$stream}.webp");
+        snapshot_webp($jpg, "{$DEST_DIR}/snap_{$stream}.webp", "{$DEST_DIR}/snap_{$stream}_t.webp");
     }
     if ($i < $ITERATIONS - 1) sleep($INTERVAL);
 }

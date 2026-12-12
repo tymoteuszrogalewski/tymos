@@ -53,7 +53,34 @@ define('CHART_LABEL_OFFSET_X',   3);   // px od krawędzi obszaru wykresu (pozio
 define('CHART_LABEL_BOTTOM_OY', 14);   // px poniżej dolnej krawędzi obszaru wykresu
 define('CHART_LABEL_TOP_OY',    23);   // px powyżej górnej krawędzi obszaru wykresu
 
+/**
+ * Memoized chart_render(): the output depends only on $p (and this file), so the same chart is
+ * served from tmpfs instead of being drawn again with GD (~40 ms per chart on the Pi; a card
+ * reloads every 30 s on every screen, and the first kiosk start waits for it too).
+ * Changed data = different $p = different key, so it never shows a stale chart.
+ */
+const CHART_CACHE_DIR = '/tmp/tymos/chart';
 function chart_render(array $p): string
+{
+    $key  = md5(serialize($p) . '|' . filemtime(__FILE__));
+    $file = CHART_CACHE_DIR . "/{$key}.html";
+    $hit  = @file_get_contents($file);
+    if ($hit !== false && $hit !== '') { @touch($file); return $hit; }
+    $html = _chart_render_draw($p);
+    // 0777 + chmod: cards are rendered by PHP-FPM (www-data) and sometimes by root scripts.
+    if (!is_dir(CHART_CACHE_DIR) && @mkdir(CHART_CACHE_DIR, 0777, true)) @chmod(CHART_CACHE_DIR, 0777);
+    $tmp = $file . '.' . getmypid() . '.tmp';
+    if (@file_put_contents($tmp, $html) !== false) { if (!@rename($tmp, $file)) @unlink($tmp); }
+    // Unused entries go away after an hour (checked on ~1 % of renders, tmpfs stays small).
+    if (mt_rand(1, 100) === 1) {
+        foreach (glob(CHART_CACHE_DIR . '/*.html') ?: [] as $f) {
+            if (@filemtime($f) < time() - 3600) @unlink($f);
+        }
+    }
+    return $html;
+}
+
+function _chart_render_draw(array $p): string
 {
     $W        = (int)($p['width']       ?? 800);
     $H        = (int)($p['height']      ?? 375);

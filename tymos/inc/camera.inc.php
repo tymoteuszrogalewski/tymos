@@ -22,10 +22,10 @@
  */
 function camera_render(string $stream, string $title = '', bool $twoWayAudio = false, array $switch = []): void
 {
-    // Snapshot: PHP endpoint z no-cache headerami. Pobierany przez fetch+blob+objectURL
-    // w refreshPoster() poniżej, NIE bezpośrednio przez atrybut <video poster>
-    // (WebKit cachuje poster URL in-memory na życie taba ignorując no-store).
-    $snapshot = 'api.php?action=camera_poster&src=' . $stream;
+    // Snapshot: PHP endpoint with no-cache headers, fetched ONLY via fetch+blob+objectURL in
+    // refreshPoster() below, never through the <video poster> attribute (WebKit caches a poster URL
+    // in memory for the tab's lifetime, ignoring no-store). The attribute used to be here as well
+    // and downloaded the same file a second time on every start — ~100 kB wasted over VPN.
     $id       = 'cam_' . preg_replace('/[^a-z0-9]/', '_', $stream);
     $loadId   = $id . '_load';
     $pcVar    = $id . '_pc';
@@ -35,7 +35,6 @@ function camera_render(string $stream, string $title = '', bool $twoWayAudio = f
 <?php endif; ?>
 <div style="position:relative;width:100%;background:#000;overflow:hidden;border-radius:12px;">
   <video id="<?= $id ?>" autoplay muted playsinline
-         poster="<?= $snapshot ?>"
          style="position:absolute;top:0;left:0;width:100%;height:100%;display:block;object-fit:contain;z-index:1;"></video>
   <div id="<?= $loadId ?>" style="position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;pointer-events:none;transition:opacity 0.4s;">
     <span style="color:rgba(255,255,255,0.95);font-size:20px;font-weight:500;padding:8px 18px;background:rgba(0,0,0,0.65);border-radius:10px;text-shadow:0 1px 4px rgba(0,0,0,0.9);">Loading...</span>
@@ -562,10 +561,11 @@ function camera_render(string $stream, string $title = '', bool $twoWayAudio = f
             if (document.hidden) return;   // wygaszony iPad nie musi ciagnac miniatur
             var bust = '&_=' + Date.now();
             [].forEach.call(bar.children, function(t) {
-                t.firstChild.src = 'api.php?action=camera_poster&src=' + t.dataset.src + bust;
+                t.firstChild.src = 'api.php?action=camera_poster&t=1&src=' + t.dataset.src + bust;
             });
         }
         refreshTiles();
+        // Tiles get the ~4 kB 192 px WebP thumbnail (snapshot_refresh, &t=1), not the 960 px frame.
         window[ID + '_tileTimer'] = setInterval(refreshTiles, 30000);
         paintTiles();
     }
