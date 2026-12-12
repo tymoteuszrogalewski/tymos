@@ -47,12 +47,16 @@ for f in \
     php/8.4/fpm/pool.d/zz-tymos.conf \
     sysctl.d/90-tymos-net.conf \
     modules-load.d/tymos-bbr.conf \
+    logrotate.d/tymos-php \
     sudoers.d/tymos-daemons \
     mosquitto/conf.d/tymos.conf \
     tmpfiles.d/tymos.conf
 do
     [ -f "/tmp/restore-etc/etc/$f" ] && install -D "/tmp/restore-etc/etc/$f" "/etc/$f"
 done
+
+# PHP error log of the web UI (php-fpm pool zz-tymos.conf writes there as www-data)
+install -d -o www-data -g adm -m 750 /var/log/tymos
 
 # Cron
 [ -f /tmp/restore-etc/etc/cron.d/tymos ] && cp /tmp/restore-etc/etc/cron.d/tymos /etc/cron.d/tymos

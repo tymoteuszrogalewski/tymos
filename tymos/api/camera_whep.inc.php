@@ -6,6 +6,7 @@ $ctx  = stream_context_create(['http' => [
     'method'  => 'POST',
     'header'  => 'Content-Type: application/json',
     'content' => $body,
+    'timeout' => 10,   // a hung go2rtc must not hold a PHP worker for default_socket_timeout (60 s)
 ]]);
 $answer = @file_get_contents($go2rtc_base . '/api/webrtc?src=' . $src, false, $ctx);
 if ($answer === false) { http_response_code(502); exit; }

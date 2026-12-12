@@ -1,0 +1,11 @@
+# PHP errors of the TymOS web UI (php-fpm pool, see etc/php/fpm-pool-tymos.conf).
+/var/log/tymos/php-errors.log {
+    weekly
+    rotate 8
+    maxsize 20M
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 0640 www-data adm
+}
