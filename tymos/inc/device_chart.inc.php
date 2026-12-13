@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/dates.inc.php';
 
 // Mapowanie device name → device ID
 // Slugi grzalek zostaja historyczne (siedza w nazwach plikow kart i w swipe), ale fizycznie:
@@ -38,9 +39,7 @@ function device_chart_render($db, string $device, string $title, string $color =
 
     if ($date !== null && !$isToday) {
         $diff = (int)round((strtotime($today) - strtotime($date)) / 86400);
-        if ($diff === 1)      $rel = 'Wczoraj';
-        elseif ($diff === 2)  $rel = 'Przedwczoraj';
-        else                  $rel = $diff . ' dni temu';
+        $rel = tym_days_ago($diff);
         $title .= ' · ' . $rel . ' ' . date('d.m', strtotime($date));
     }
 
@@ -49,7 +48,6 @@ function device_chart_render($db, string $device, string $title, string $color =
     $cats     = array_map('strval', range(0, 23));
 
     if ($db) {
-        $db->select_db('tymos');
         $devId = $_TYMOS_DEV_MAP[$device] ?? null;
         if ($devId) {
             $tbl = "device{$devId}";
@@ -131,7 +129,6 @@ function device_chart_monthly_render($db, string $device, string $title, string 
     $pln_data = array_fill(0, $daysInMonth, null);
 
     if ($db) {
-        $db->select_db('tymos');
         $devId = $_TYMOS_DEV_MAP[$device] ?? null;
         if ($devId) {
             $stbl = "stat{$devId}";
@@ -185,12 +182,10 @@ function device_chart_monthly_render($db, string $device, string $title, string 
 function device_chart_yearly_render($db, string $device, string $title, string $color = '#42a5f5'): string
 {
     global $_TYMOS_DEV_MAP;
-    static $months_pl = ['01'=>'sty','02'=>'lut','03'=>'mar','04'=>'kwi','05'=>'maj','06'=>'cze',
-                         '07'=>'lip','08'=>'sie','09'=>'wrz','10'=>'paź','11'=>'lis','12'=>'gru'];
+    $months_pl = MONTHS_PL;
     $kwh_data = []; $pln_data = []; $cats = [];
 
     if ($db) {
-        $db->select_db('tymos');
         $devId = $_TYMOS_DEV_MAP[$device] ?? null;
         if ($devId) {
             $stbl = "stat{$devId}";

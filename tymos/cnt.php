@@ -7,6 +7,7 @@ header('Pragma: no-cache');
 
 require_once __DIR__ . '/inc/panels.inc.php';
 require_once __DIR__ . '/inc/db.inc.php';
+require_once __DIR__ . '/inc/dates.inc.php';
 
 function jsonErr($msg, $code = 400) {
     http_response_code($code);

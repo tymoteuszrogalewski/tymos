@@ -8,7 +8,6 @@ header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Cache-Control: post-check=0, pre-check=0', false);
 header('Pragma: no-cache');
 header('Content-Type: application/json');
-$db->select_db('tymos');
 
 // go2rtc — wspolne dla endpointow camera_*
 $go2rtc_valid = ['parking_hd', 'parking_sd', 'basen_hd', 'basen_sd', 'ogrod_hd', 'ogrod_sd', 'doorbell_hd', 'doorbell_sd', 'doorbell_talk'];

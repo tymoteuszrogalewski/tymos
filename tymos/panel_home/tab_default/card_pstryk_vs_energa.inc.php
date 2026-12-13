@@ -3,8 +3,7 @@ require_once __DIR__ . '/../../inc/chart.inc.php';
 
 $view      = $_GET['view'] ?? 'daily';
 $today     = date('Y-m-d');
-$months_pl = ['01'=>'sty','02'=>'lut','03'=>'mar','04'=>'kwi','05'=>'maj','06'=>'cze',
-               '07'=>'lip','08'=>'sie','09'=>'wrz','10'=>'paź','11'=>'lis','12'=>'gru'];
+$months_pl = MONTHS_PL;
 
 $cats    = [];
 $pstryk  = [];
@@ -24,14 +23,11 @@ if ($view === 'daily') {
 
     if (!$isToday) {
         $diff = (int)round((strtotime($today) - strtotime($dateParam)) / 86400);
-        if ($diff === 1)      $rel = 'Wczoraj';
-        elseif ($diff === 2)  $rel = 'Przedwczoraj';
-        else                  $rel = $diff . ' dni temu';
+        $rel = tym_days_ago($diff);
         $title .= ' · ' . htmlspecialchars($rel) . ' ' . date('d.m', strtotime($dateParam));
     }
 
     if ($db) {
-        $db->select_db('tymos');
         $res = $db->query("
             SELECT HOUR(ts) AS h,
                    ROUND(kwh_pstryk,          6) AS kwh_p,
@@ -47,7 +43,6 @@ if ($view === 'daily') {
             $energa[$h] = ($r['kwh_e'] === null) ? null
                         : (($last && (float)$r['kwh_e'] == 0) ? null : (float)$r['kwh_e']);
         }
-        $db->select_db('tymos');
     }
 
 } elseif ($view === 'monthly') {
@@ -57,7 +52,6 @@ if ($view === 'daily') {
     $pstryk = array_fill(0, $daysInMonth, null);
     $energa = array_fill(0, $daysInMonth, null);
     if ($db) {
-        $db->select_db('tymos');
         $res = $db->query("
             SELECT DAY(ts) AS d,
                    ROUND(SUM(kwh_pstryk),          3) AS kwh_p,
@@ -73,14 +67,12 @@ if ($view === 'daily') {
             $pstryk[$d] = (float)$r['kwh_p'] == 0 ? null : (float)$r['kwh_p'];
             $energa[$d] = ($r['kwh_e'] === null || (float)$r['kwh_e'] == 0) ? null : (float)$r['kwh_e'];
         }
-        $db->select_db('tymos');
     }
 
 } elseif ($view === 'peryear') {
     // Sumy kWh per ROK. Lata bywaja niepelne (dane od 11.2025) — liczba miesiecy w podpisie slupka.
     $title = 'Odczyty Pstryk vs Energa-Operator · per rok';
     if ($db) {
-        $db->select_db('tymos');
         $res = $db->query("
             SELECT YEAR(ts) AS y,
                    ROUND(SUM(kwh_pstryk),          2) AS kwh_p,
@@ -96,13 +88,11 @@ if ($view === 'daily') {
             $pstryk[] = (float)$r['kwh_p'] == 0 ? null : (float)$r['kwh_p'];
             $energa[] = ($r['kwh_e'] === null || (float)$r['kwh_e'] == 0) ? null : (float)$r['kwh_e'];
         }
-        $db->select_db('tymos');
     }
 
 } else { // yearly
     $title = 'Odczyty Pstryk vs Energa-Operator · rok';
     if ($db) {
-        $db->select_db('tymos');
         $res = $db->query("
             SELECT DATE_FORMAT(ts, '%Y-%m') AS m,
                    ROUND(SUM(kwh_pstryk),          2) AS kwh_p,
@@ -122,7 +112,6 @@ if ($view === 'daily') {
             $energa[] = ($r['kwh_e'] === null) ? null
                       : (($last && (float)$r['kwh_e'] == 0) ? null : (float)$r['kwh_e']);
         }
-        $db->select_db('tymos');
     }
 }
 ?>

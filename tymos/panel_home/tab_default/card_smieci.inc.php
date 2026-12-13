@@ -1,6 +1,5 @@
 <?php
 if ($db) {
-    $db->select_db('tymos');
 
     $db->query("CREATE TABLE IF NOT EXISTS waste_calendar (
         dt   DATE NOT NULL,
@@ -39,7 +38,6 @@ if ($db) {
     $schedule = [];
     while ($row = $res->fetch_assoc()) $schedule[$row['dt']][] = $row['type'];
 
-    $db->select_db('tymos');
 } else {
     $schedule = [];
 }

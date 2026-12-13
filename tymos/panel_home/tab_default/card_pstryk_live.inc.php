@@ -18,7 +18,6 @@ $win  = PPC_SLOTS * PPC_STEP;              // 9 000 s = 2,5 h
 $end  = time() - $off * 60;
 $t0   = $end - $win;
 
-$db->select_db('tymos');
 
 $cats = [];
 for ($s = 0; $s < PPC_SLOTS; $s++) {

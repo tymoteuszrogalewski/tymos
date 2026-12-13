@@ -1,7 +1,6 @@
 <?php
 require_once __DIR__ . '/../../config.inc.php';
 require_once __DIR__ . '/../../inc/db.inc.php';
-$db->select_db('tymos');
 $db->query("CREATE TABLE IF NOT EXISTS settings (k VARCHAR(64) PRIMARY KEY, v VARCHAR(255)) ENGINE=InnoDB");
 $sRes = $db->query("SELECT k,v FROM settings WHERE k IN ('pellet_waga','pellet_cena','pellet_cena_rynek','pellet_prog_grzalki')");
 $sMap = [];

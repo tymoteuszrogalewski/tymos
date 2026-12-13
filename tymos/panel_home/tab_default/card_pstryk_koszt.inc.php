@@ -5,8 +5,7 @@ require_once __DIR__ . '/../../inc/chart.inc.php';
 
 $view      = $_GET['view'] ?? 'yearly';
 $today     = date('Y-m-d');
-$months_pl = ['01'=>'sty','02'=>'lut','03'=>'mar','04'=>'kwi','05'=>'maj','06'=>'cze',
-               '07'=>'lip','08'=>'sie','09'=>'wrz','10'=>'paź','11'=>'lis','12'=>'gru'];
+$months_pl = MONTHS_PL;
 
 $cats = []; $pln = []; $g11 = []; $g12r = [];
 $pln_lbl = []; $g11_lbl = []; $g12r_lbl = [];
@@ -26,14 +25,11 @@ if ($view === 'daily') {
 
     if (!$isToday) {
         $diff = (int)round((strtotime($today) - strtotime($dateParam)) / 86400);
-        if ($diff === 1)      $rel = 'Wczoraj';
-        elseif ($diff === 2)  $rel = 'Przedwczoraj';
-        else                  $rel = $diff . ' dni temu';
+        $rel = tym_days_ago($diff);
         $title .= ' · ' . htmlspecialchars($rel) . ' ' . date('d.m', strtotime($dateParam));
     }
 
     if ($db) {
-        $db->select_db('tymos');
         $res = $db->query("
             SELECT HOUR(ts) AS h,
                    ROUND(cost_full_pstryk, 4) AS wszystko_pln,
@@ -50,7 +46,6 @@ if ($view === 'daily') {
             $g11[$h]  = ($r['wszystko_g11']  === null || ($last && (float)$r['wszystko_g11']  == 0)) ? null : (float)$r['wszystko_g11'];
             $g12r[$h] = ($r['wszystko_g12r'] === null || ($last && (float)$r['wszystko_g12r'] == 0)) ? null : (float)$r['wszystko_g12r'];
         }
-        $db->select_db('tymos');
     }
 
 } elseif ($view === 'monthly') {
@@ -61,7 +56,6 @@ if ($view === 'daily') {
     $g11  = array_fill(0, $daysInMonth, null);
     $g12r = array_fill(0, $daysInMonth, null);
     if ($db) {
-        $db->select_db('tymos');
         $res = $db->query("
             SELECT DAY(ts) AS d,
                    ROUND(SUM(COALESCE(cost_full_pstryk, 0)), 4) AS wszystko_pln,
@@ -79,7 +73,6 @@ if ($view === 'daily') {
             $g11[$d]  = (float)$r['wszystko_g11']  == 0 ? null : (float)$r['wszystko_g11'];
             $g12r[$d] = (float)$r['wszystko_g12r'] == 0 ? null : (float)$r['wszystko_g12r'];
         }
-        $db->select_db('tymos');
     }
 
 } elseif ($view === 'peryear') {
@@ -87,7 +80,6 @@ if ($view === 'daily') {
     // slupka, zeby krotszy rok nie wygladal na tanszy.
     $title = 'Koszt · per rok · Pstryk / G11 / G12r';
     if ($db) {
-        $db->select_db('tymos');
         $res = $db->query("
             SELECT YEAR(ts) AS y,
                    ROUND(SUM(COALESCE(cost_full_pstryk, 0)), 4) AS wszystko_pln,
@@ -111,13 +103,11 @@ if ($view === 'daily') {
             $g11_lbl[]  = $vG11  == 0 ? '' : (string)(int)round($vG11);
             $g12r_lbl[] = $vG12r == 0 ? '' : (string)(int)round($vG12r);
         }
-        $db->select_db('tymos');
     }
 
 } else { // yearly
     $title = 'Koszt · rok · Pstryk / G11 / G12r';
     if ($db) {
-        $db->select_db('tymos');
         $res = $db->query("
             SELECT DATE_FORMAT(ts, '%Y-%m') AS m,
                    ROUND(SUM(COALESCE(cost_full_pstryk, 0)), 4) AS wszystko_pln,
@@ -144,7 +134,6 @@ if ($view === 'daily') {
             $g11_lbl[]  = $vG11  !== null ? (string)(int)round($vG11)  : '';
             $g12r_lbl[] = $vG12r !== null ? (string)(int)round($vG12r) : '';
         }
-        $db->select_db('tymos');
     }
 }
 ?>

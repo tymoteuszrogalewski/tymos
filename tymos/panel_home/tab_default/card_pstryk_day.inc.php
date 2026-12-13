@@ -13,7 +13,6 @@ $dateParam = (isset($_GET['date']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET[
              ? $_GET['date'] : $today;
 if ($dateParam > $today) $dateParam = $today;
 
-$db->select_db('tymos');
 
 $t0   = strtotime($dateParam . ' 00:00:00');
 $cats = [];

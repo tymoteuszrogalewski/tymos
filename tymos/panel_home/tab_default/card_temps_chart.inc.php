@@ -23,9 +23,7 @@ if ($isToday) {
     $dayLabel = 'Dzisiaj · ' . date('d.m');
 } else {
     $diff = (int)round((strtotime($today) - strtotime($dateParam)) / 86400);
-    if ($diff === 1)     $rel = 'Wczoraj';
-    elseif ($diff === 2) $rel = 'Przedwczoraj';
-    else                 $rel = $diff . ' dni temu';
+    $rel = tym_days_ago($diff);
     $dayLabel = $rel . ' · ' . date('d.m', strtotime($dateParam));
 }
 
@@ -39,7 +37,6 @@ $chlNawiew  = array_fill(0, $SLOTS, null); // dev1052 zawor OPEN
 $freecool   = array_fill(0, $SLOTS, null); // dev1044 Kuchnia Przewiew ON
 
 if ($db) {
-    $db->select_db('tymos');
     $res = $db->query("SELECT HOUR(ts)*12 + FLOOR(MINUTE(ts)/5) AS s, ROUND(AVG(temperature),1) AS t FROM device10 WHERE DATE(ts)='$dateParam' GROUP BY s");
     if ($res) while ($r = $res->fetch_assoc()) $cienHour[(int)$r['s']] = $r['t'] !== null ? (float)$r['t'] : null;
     $res = $db->query("SELECT HOUR(ts)*12 + FLOOR(MINUTE(ts)/5) AS s, ROUND(AVG(temperature),1) AS t FROM device1043 WHERE DATE(ts)='$dateParam' GROUP BY s");

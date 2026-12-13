@@ -14,9 +14,7 @@ $curHour   = $isToday ? (int)date('G') : -1; // -1 = żadna godzina nie jest "bi
 $dateLabel = '';
 if (!$isToday) {
     $daysDiff = (int)round((strtotime($today) - strtotime($dateParam)) / 86400);
-    if ($daysDiff === 1)      $rel = 'Wczoraj';
-    elseif ($daysDiff === 2)  $rel = 'Przedwczoraj';
-    else                      $rel = $daysDiff . ' dni temu';
+    $rel = tym_days_ago($daysDiff);
     $dateLabel = htmlspecialchars($rel) . ' · ' . date('d.m', strtotime($dateParam));
 }
 
@@ -30,7 +28,6 @@ $pLabels   = array_fill(0, 24, '');
 
 $pellet_prog = 0.42;
 if ($db) {
-    $db->select_db('tymos');
     $sRes = $db->query("SELECT v FROM settings WHERE k='pellet_prog_grzalki' LIMIT 1");
     if ($sRes && ($sRow = $sRes->fetch_assoc())) $pellet_prog = (float)$sRow['v'];
 

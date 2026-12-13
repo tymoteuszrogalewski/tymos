@@ -4,7 +4,6 @@
  */
 require_once __DIR__ . '/../../config.inc.php';
 require_once __DIR__ . '/../../inc/db.inc.php';
-$db->select_db('tymos');
 
 // Jedno zapytanie — bierzemy wszystko potrzebne razem z last_state JSON.
 // Aktualny stan baterii czytamy z devices.last_state (cache aktualizowany przy kazdym push),

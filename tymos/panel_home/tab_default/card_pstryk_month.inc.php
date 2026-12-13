@@ -1,8 +1,7 @@
 <?php
 require_once __DIR__ . '/../../inc/chart.inc.php';
 
-$months_pl = ['01'=>'Styczeń','02'=>'Luty','03'=>'Marzec','04'=>'Kwiecień','05'=>'Maj','06'=>'Czerwiec',
-              '07'=>'Lipiec','08'=>'Sierpień','09'=>'Wrzesień','10'=>'Październik','11'=>'Listopad','12'=>'Grudzień'];
+$months_pl = MONTHS_PL_LONG;
 
 $PELLET_PRICE_KWH = 0.80;
 
@@ -23,7 +22,6 @@ $sum_cost = 0; $sum_kwh = 0; $days_count = 0;
 $heat_electric = []; $heat_pellet = [];
 
 if ($db) {
-    $db->select_db('tymos');
 
     // 1. Srednia cena pradu per dzien (caly dom)
     $res = $db->query("

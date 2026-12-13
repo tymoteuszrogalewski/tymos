@@ -5,7 +5,6 @@ require_once __DIR__ . '/../../inc/icons.inc.php';
 // ciepla sa zakladkami okna wykresow reku (klik w wymiennik, card_reku_flow).
 // Kazda funkcja: Auto + reczny override. Segmentowane kontrolki, kategorie jako karty.
 // Podswietlenie: wybrany tryb = pelny niebieski (.on); w Auto aktualny stan = kropka (.cur).
-if ($db) { $db->select_db('tymos'); }
 ?>
 <style>
 /* Diagram reku wchodzi do tej samej karty, wiec traci wlasna ramke. */

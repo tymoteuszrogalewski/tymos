@@ -19,9 +19,7 @@ if ($view === 'daily') {
 
     if (!$isToday) {
         $diff = (int)round((strtotime($today) - strtotime($dateParam)) / 86400);
-        if ($diff === 1)      $rel = 'Wczoraj';
-        elseif ($diff === 2)  $rel = 'Przedwczoraj';
-        else                  $rel = $diff . ' dni temu';
+        $rel = tym_days_ago($diff);
         $title .= ' · ' . htmlspecialchars($rel) . ' ' . date('d.m', strtotime($dateParam));
     }
 
@@ -37,7 +35,6 @@ if ($view === 'daily') {
     }
 
     if ($db) {
-        $db->select_db('tymos');
         // MAX/AVG per 5-min slot: BleBox is polled every 10s, so ~30 samples land in one slot.
         // Without grouping the last sample would win and short peaks would never show up.
         $res = $db->query("
@@ -75,7 +72,6 @@ if ($view === 'daily') {
         $ml1[] = null; $ml2[] = null; $ml3[] = null;
     }
     if ($db) {
-        $db->select_db('tymos');
         $res = $db->query("
             SELECT DAY(d300.ts) AS d, HOUR(d300.ts) AS h,
                    ROUND(MAX(d300.power), 1) AS ml1,
@@ -97,10 +93,8 @@ if ($view === 'daily') {
 
 } else { // yearly
     $title = 'Moc · rok · L1/L2/L3';
-    $months_pl = ['01'=>'sty','02'=>'lut','03'=>'mar','04'=>'kwi','05'=>'maj','06'=>'cze',
-                  '07'=>'lip','08'=>'sie','09'=>'wrz','10'=>'paź','11'=>'lis','12'=>'gru'];
+    $months_pl = MONTHS_PL;
     if ($db) {
-        $db->select_db('tymos');
         $res = $db->query("
             SELECT DATE(d300.ts) AS bucket,
                    DATE_FORMAT(d300.ts, '%m') AS mo,

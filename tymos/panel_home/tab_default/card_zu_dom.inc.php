@@ -18,9 +18,7 @@ if ($view === 'daily') {
 
     if (!$isToday) {
         $diff = (int)round((strtotime($today) - strtotime($dateStr)) / 86400);
-        if ($diff === 1)      $rel = 'Wczoraj';
-        elseif ($diff === 2)  $rel = 'Przedwczoraj';
-        else                  $rel = $diff . ' dni temu';
+        $rel = tym_days_ago($diff);
         $title .= ' · ' . $rel . ' ' . date('d.m', strtotime($dateStr));
     }
 
@@ -30,7 +28,6 @@ if ($view === 'daily') {
     $ann   = [['x' => '0', 'color' => '#888888']];
 
     if ($db) {
-        $db->select_db('tymos');
         $res = $db->query("
             SELECT HOUR(ts) AS h,
                    ROUND(kwh_pstryk, 6) AS kwh,
@@ -46,7 +43,6 @@ if ($view === 'daily') {
             $kwh_d[$h] = (float)$r['kwh'];
             $pln_d[$h] = ($isCur && (float)$r['pln'] == 0) ? null : (float)$r['pln'];
         }
-        $db->select_db('tymos');
     }
 
 } elseif ($view === 'monthly') {
@@ -57,7 +53,6 @@ if ($view === 'daily') {
     $pln_d = array_fill(0, $daysInMonth, null);
 
     if ($db) {
-        $db->select_db('tymos');
         $res = $db->query("
             SELECT DAY(ts) AS d,
                    ROUND(SUM(kwh_pstryk), 3) AS kwh,
@@ -74,16 +69,13 @@ if ($view === 'daily') {
             $kwh_d[$d] = (float)$r['kwh'];
             $pln_d[$d] = (float)$r['pln'];
         }
-        $db->select_db('tymos');
     }
 
 } else { // yearly
-    $months_pl = ['01'=>'sty','02'=>'lut','03'=>'mar','04'=>'kwi','05'=>'maj','06'=>'cze',
-                  '07'=>'lip','08'=>'sie','09'=>'wrz','10'=>'paź','11'=>'lis','12'=>'gru'];
+    $months_pl = MONTHS_PL;
     $title = '🏠 Dom';
 
     if ($db) {
-        $db->select_db('tymos');
         $res = $db->query("
             SELECT DATE_FORMAT(ts, '%Y-%m') AS m,
                    ROUND(SUM(kwh_pstryk), 2) AS kwh,
@@ -100,7 +92,6 @@ if ($view === 'daily') {
             $kwh_d[] = (float)$r['kwh'];
             $pln_d[] = (float)$r['pln'];
         }
-        $db->select_db('tymos');
     }
 }
 

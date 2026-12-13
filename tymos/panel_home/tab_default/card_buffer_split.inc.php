@@ -20,8 +20,7 @@ require_once __DIR__ . '/_buffer_lib.inc.php';
  * CWU i inne = grzalki_kWh - pralka_bh - zmywarka_bh; koszt = udzial w realnym koszcie grzalek (energa_vs_pellet).
  */
 
-$months_pl = ['01'=>'sty','02'=>'lut','03'=>'mar','04'=>'kwi','05'=>'maj','06'=>'cze',
-              '07'=>'lip','08'=>'sie','09'=>'wrz','10'=>'paź','11'=>'lis','12'=>'gru'];
+$months_pl = MONTHS_PL;
 
 // _bs_cycles / _bs_p90 / _bs_price → _buffer_lib.inc.php (wspoldzielone z card_buffer_cwu_daily).
 
@@ -45,7 +44,6 @@ function _bs_appliance($db, int $devId, array $priceByHour, array $monthAvg): ar
 
 $pra = []; $zmy = []; $grz = []; $priceByHour = []; $monthAvg = [];
 if ($db) {
-    $db->select_db('tymos');
 
     $res = $db->query("SELECT DATE_FORMAT(ts, '%Y-%m-%d %H:00:00') AS h, full_price_pstryk AS p
                        FROM energa WHERE full_price_pstryk IS NOT NULL

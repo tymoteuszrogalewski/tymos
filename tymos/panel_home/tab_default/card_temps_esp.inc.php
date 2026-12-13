@@ -90,7 +90,6 @@ $title = 'Rekuperator Temperatura/Wilgotność/Sprawność';
 $tbl   = "device{$DEV}";
 $allKeys = ['supply','extract','outdoor','exhaust','supply_h','extract_h','outdoor_h','exhaust_h','postheater','postheater_h'];
 
-$db->select_db('tymos');
 
 if ($view === 'daily') {
     $dateParam = (isset($_GET['date']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['date']))
@@ -98,9 +97,7 @@ if ($view === 'daily') {
     if ($dateParam > $today) $dateParam = $today;
     if ($dateParam !== $today) {
         $diff = (int)round((strtotime($today) - strtotime($dateParam)) / 86400);
-        if ($diff === 1)      $rel = 'Wczoraj';
-        elseif ($diff === 2)  $rel = 'Przedwczoraj';
-        else                  $rel = $diff . ' dni temu';
+        $rel = tym_days_ago($diff);
         $title .= ' · ' . $rel . ' ' . date('d.m', strtotime($dateParam));
     }
 
@@ -180,8 +177,7 @@ if ($view === 'daily') {
 
 } else { // yearly
     $title = 'Rekuperator Temp/Wilg/Spr · Rok';
-    $months_pl = ['01'=>'sty','02'=>'lut','03'=>'mar','04'=>'kwi','05'=>'maj','06'=>'cze',
-                  '07'=>'lip','08'=>'sie','09'=>'wrz','10'=>'paź','11'=>'lis','12'=>'gru'];
+    $months_pl = MONTHS_PL;
 
     $dates = [];
     $res = $db->query("SELECT DATE(ts) AS d, DATE_FORMAT(ts,'%m') AS mo FROM `{$tbl}` WHERE ts >= NOW() - INTERVAL 365 DAY GROUP BY DATE(ts) ORDER BY d ASC");

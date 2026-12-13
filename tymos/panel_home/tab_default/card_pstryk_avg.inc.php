@@ -2,8 +2,7 @@
 require_once __DIR__ . '/../../inc/chart.inc.php';
 
 $view      = $_GET['view'] ?? 'yearly';
-$months_pl = ['01'=>'sty','02'=>'lut','03'=>'mar','04'=>'kwi','05'=>'maj','06'=>'cze',
-               '07'=>'lip','08'=>'sie','09'=>'wrz','10'=>'paź','11'=>'lis','12'=>'gru'];
+$months_pl = MONTHS_PL;
 
 // Seria "srednia cena rynkowa" wypadla 2026-08-22: przy taryfie dynamicznej nic nie mowi,
 // bo realny koszt zalezy od tego, W KTORYCH godzinach sie zuzywa. Zostaje uzyskany koszt.
@@ -35,7 +34,6 @@ if ($view === 'monthly') {
     $avg_tge = array_fill(0, $daysInMonth, null);
 
     if ($db) {
-        $db->select_db('tymos');
         $res = $db->query("
             SELECT DAY(ts) AS d,
                    ROUND(SUM(cost_full_pstryk) / NULLIF(SUM(kwh_pstryk), 0), 4) AS my_price,
@@ -60,7 +58,6 @@ if ($view === 'monthly') {
                 if ($avg_my[$curDay] !== null && (float)$avg_my[$curDay] == 0) $avg_my[$curDay] = null;
             }
         }
-        $db->select_db('tymos');
     }
 
 } elseif ($view === 'peryear') {
@@ -68,7 +65,6 @@ if ($view === 'monthly') {
     // inaczej pierwszy rok wygladalby na tani, a to tylko krotszy kawalek.
     $title = 'Pstryk uzyskany koszt · per rok (czerwone zawiera opłaty stałe)';
     if ($db) {
-        $db->select_db('tymos');
         $res = $db->query("
             SELECT YEAR(ts) AS y,
                    ROUND(SUM(cost_full_pstryk) / NULLIF(SUM(kwh_pstryk), 0), 4) AS my_price,
@@ -88,13 +84,11 @@ if ($view === 'monthly') {
             $avg_tge[]     = $t;
             $avg_tge_lbl[] = $t !== null ? number_format($t, 2, '.', '') : '';
         }
-        $db->select_db('tymos');
     }
 
 } else { // yearly
     $title = 'Pstryk średnie ceny · rok (czerwone zawiera opłaty stałe)';
     if ($db) {
-        $db->select_db('tymos');
         $res = $db->query("
             SELECT DATE_FORMAT(ts, '%Y-%m') AS m,
                    ROUND(SUM(cost_full_pstryk) / NULLIF(SUM(kwh_pstryk), 0), 4) AS my_price,
@@ -118,7 +112,6 @@ if ($view === 'monthly') {
             $avg_tge[]     = $vT;
             $avg_tge_lbl[] = $vT !== null ? number_format($vT, 2, '.', '') : '';
         }
-        $db->select_db('tymos');
     }
 }
 ?>

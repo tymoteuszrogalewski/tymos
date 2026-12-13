@@ -17,7 +17,6 @@ $tsCien = $tsSlonce = $tsSal = null;
 $globalAgeSec = PHP_INT_MAX;
 
 if ($db) {
-    $db->select_db('tymos');
 
     if ($isToday) {
         // dzis: kafelki = ostatnie odczyty na zywo

@@ -3,14 +3,12 @@ require_once __DIR__ . '/../../config.inc.php';
 require_once __DIR__ . '/../../inc/chart.inc.php';
 require_once __DIR__ . '/../../inc/device_chart.inc.php';
 
-$months_pl = ['01'=>'sty','02'=>'lut','03'=>'mar','04'=>'kwi','05'=>'maj','06'=>'cze',
-              '07'=>'lip','08'=>'sie','09'=>'wrz','10'=>'paź','11'=>'lis','12'=>'gru'];
+$months_pl = MONTHS_PL;
 
 $G11_RATE = 1.0992;   // Energa 2026: 0,6172 brutto + 1,23 x (0,3485+0,0331+0,0073+0,0030), zweryfikowane 2026-09-09
 $abo_g11f_premium = (55.51 - 11.70) * 1.23;  // brutto/mc — doklejka do grzalek (Pstryk) w scenariuszu A
 $abo_g11_full     = (11.70 + 24.05 + 0.74) * 1.23;  // ~44.88 brutto/mc — pelne abo G11 do scen B
 
-$db->select_db('tymos');
 
 // Total zuzycie + koszt domu per miesiac (do proporcjonalnego rozdzialu premium G11f
 // oraz do linii Pellet+Pstryk = pellet_faktyczny + caly_dom_pstryk)
@@ -228,7 +226,6 @@ $savings = $sum_b - $sum_a;
 $savColor = $savings >= 0 ? '#4caf50' : '#f44336';
 $savSign = $savings >= 0 ? '+' : '';
 
-$db->select_db('tymos');
 ?>
 <div class="card-title">Ogrzewanie + AGD + Prąd: Bieżące vs Bufor pellet only + reszta prąd <span style="opacity:.6;font-size:.75em">(zawiera opłaty stałe)</span></div>
 <?= chart_render([

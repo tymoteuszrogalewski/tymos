@@ -19,13 +19,10 @@ $title = 'Bufor AI';
 if (!$isToday) {
     $dateParam = date('Y-m-d', $refTs);
     $diff = $daysBack;
-    if ($diff === 1)      $rel = 'Wczoraj';
-    elseif ($diff === 2)  $rel = 'Przedwczoraj';
-    else                  $rel = $diff . ' dni temu';
+    $rel = tym_days_ago($diff);
     $title .= ' · ' . $rel . ' ' . date('d.m', $refTs);
 }
 
-$db->select_db('tymos');
 
 // Prog grzalki z settings
 $sRes2 = $db->query("SELECT v FROM settings WHERE k='pellet_prog_grzalki' LIMIT 1");
@@ -161,7 +158,6 @@ $price_vals = array_filter($price, fn($v) => $v !== null);
 $y1_min = count($price_vals) ? round(min(min($price_vals), $prog_grzalki) - 0.15, 2) : 0.0;
 $y1_max = count($price_vals) ? max($price_vals) : 2.0;
 
-$db->select_db('tymos');
 ?>
 <div class="card-title"><?= $title ?></div>
 <?= chart_render([
