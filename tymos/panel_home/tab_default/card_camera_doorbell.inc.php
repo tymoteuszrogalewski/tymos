@@ -666,7 +666,7 @@ camera_render('doorbell_sd', '', true);
     btn.style.background = 'rgba(76,175,80,0.85)';
     btn.innerHTML = svgPhone;
 
-    // Answering acknowledges THIS ring (setOn): the 60 s ring window would otherwise make the handset
+    // Answering acknowledges THIS ring (setOn): the 180 s ring window would otherwise make the handset
     // pulse again after hanging up. The pulse comes back only for a newer ring stamp.
     btn.onclick = function() {
         if (on) { setOff(); ringing = false; applyRing(); }
@@ -676,7 +676,7 @@ camera_render('doorbell_sd', '', true);
 
     // KTOS DZWONI -> sluchawka pulsuje tak samo mocno jak kolo „aktywuj dzwiek", bo to tez rzecz
     // do zrobienia TERAZ. Zrodlo: api doorbell_check, ktore patrzy w log na 'doorbell=True' z
-    // ostatnich 60 s — okno gasnie samo, wiec nie trzeba niczego kasowac po rozmowie.
+    // ostatnich 180 s — okno gasnie samo, wiec nie trzeba niczego kasowac po rozmowie.
     // Pulsujemy TYLKO gdy nieodebrane: po kliknieciu sluchawka obraca sie o 135 stopni (rozlacz),
     // a animacja nadpisywalaby ten transform i ikona by sie "prostowala".
     var ringing = false;
