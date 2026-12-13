@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../inc/icons.inc.php';
 require_once __DIR__ . '/../../inc/camera.inc.php';
 // Kontrolka „aktywuj dzwiek" siedzi na koncu tego pliku (blok AKTYWACJA DZWIEKU) — czerwone
 // pulsujace kolo na srodku TEGO kadru. Byla przez chwile na kamerze parkingowej, wrocila tutaj,
@@ -59,7 +60,6 @@ camera_render('doorbell_sd', '', true);
     // STEROWNIK ROLETY w dolnej czesci pasa: ikona okna, a pod nia dwie strzalki obok siebie.
     // Te same ksztalty i kolory co w karcie wody — jeden jezyk dla tej samej rzeczy.
     var rol = document.createElement('div');
-    rol.id = 'dbRol';
     rol.style.cssText = 'margin-top:auto;display:flex;flex-direction:column;align-items:center;'
         + 'white-space:nowrap;-webkit-tap-highlight-color:transparent;';
     box.appendChild(rol);
@@ -416,8 +416,8 @@ camera_render('doorbell_sd', '', true);
     row.id = 'camAlarmRow';
     wrap.appendChild(row);
 
-    var svgOn  = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>';
-    var svgOff = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19.69 14a6.9 6.9 0 0 0 .31-2V5l-8-3-3.16 1.18"/><path d="M4.73 4.73L4 5v7c0 6 8 10 8 10a20.29 20.29 0 0 0 5.62-4.38"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+    var svgOn  = <?= json_encode(tym_icon('shield')) ?>;
+    var svgOff = <?= json_encode(tym_icon('shield-off')) ?>;
 
     // kolejnosc = od lewej: rozbrojony, NOC, NIKOGO
     var modes = [
@@ -457,11 +457,9 @@ camera_render('doorbell_sd', '', true);
             var left = 12 + i * 52;   // idx 0 (rozbrojony) najbardziej z lewej
             var act = (m.v === level);
             var b = document.createElement('button');
-            b.style.cssText = 'position:absolute;top:12px;left:' + left + 'px;z-index:10;border:none;'
-                + 'border-radius:50%;cursor:pointer;width:44px;height:44px;display:flex;align-items:center;'
-                + 'justify-content:center;padding:0;transition:background 0.15s,color 0.15s;'
-                + '-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none;'
-                + 'background:' + (act ? m.bg : 'rgba(0,0,0,0.3)') + ';color:' + (act ? '#fff' : m.fg) + ';';
+            b.className = 'cam-btn cam-ov';
+            b.style.cssText = 'top:12px;left:' + left + 'px;'
+                + (act ? 'background:' + m.bg + ';color:#fff' : 'color:' + m.fg);
             b.innerHTML = m.svg;
             b.title = m.title;
             b.onclick = function() { setLevel(m.v); };
@@ -493,19 +491,8 @@ camera_render('doorbell_sd', '', true);
     var prevM = document.getElementById('panicPick'); if (prevM) prevM.remove();
     if (window.panicTimer) clearInterval(window.panicTimer);
 
-    if (!document.getElementById('panicCss')) {
-        var st = document.createElement('style');
-        st.id = 'panicCss';
-        st.textContent = '@keyframes panicBlink{0%,49%{background:rgba(229,57,53,0.95);box-shadow:0 0 18px 6px rgba(229,57,53,0.8)}'
-            + '50%,100%{background:rgba(0,0,0,0.35);box-shadow:none}}'
-            + '@keyframes panicDisco{0%{background:#e53935}25%{background:#8e24aa}50%{background:#1e88e5}75%{background:#43a047}100%{background:#e53935}}';
-        document.head.appendChild(st);
-    }
 
-    var svgBeacon = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-        + '<path d="M7 18v-5a5 5 0 0 1 10 0v5"/><rect x="5" y="18" width="14" height="3" rx="1"/>'
-        + '<line x1="12" y1="2" x2="12" y2="4"/><line x1="4.9" y1="5.4" x2="6.3" y2="6.8"/><line x1="19.1" y1="5.4" x2="17.7" y2="6.8"/>'
-        + '<line x1="2" y1="12" x2="3.5" y2="12"/><line x1="20.5" y1="12" x2="22" y2="12"/></svg>';
+    var svgBeacon = <?= json_encode(tym_icon('beacon', 24)) ?>;
     // kolko postepu przytrzymania (obwod r=20 -> 125.7)
     var svgRing = '<svg id="panicRing" width="44" height="44" viewBox="0 0 44 44" style="position:absolute;inset:0;pointer-events:none;transform:rotate(-90deg)">'
         + '<circle cx="22" cy="22" r="20" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="125.7" stroke-dashoffset="125.7"/></svg>';
@@ -516,13 +503,11 @@ camera_render('doorbell_sd', '', true);
     wrap.appendChild(b);
 
     function render() {
-        var base = 'position:absolute;top:12px;left:168px;z-index:10;border:none;border-radius:50%;cursor:pointer;'
-            + 'width:44px;height:44px;display:flex;align-items:center;justify-content:center;padding:0;'
-            + '-webkit-tap-highlight-color:transparent;touch-action:none;user-select:none;-webkit-user-select:none;'
-            + '-webkit-touch-callout:none;';
+        b.className = 'cam-btn cam-ov';
+        var base = 'top:12px;left:168px;touch-action:none;-webkit-user-select:none;-webkit-touch-callout:none;';
         if (mode === 'alarm')      b.style.cssText = base + 'color:#fff;animation:panicBlink 1s steps(1) infinite;';
         else if (mode === 'disco') b.style.cssText = base + 'color:#fff;animation:panicDisco 1.2s linear infinite;';
-        else                       b.style.cssText = base + 'color:#f44336;background:rgba(0,0,0,0.3);';
+        else                       b.style.cssText = base + 'color:#f44336';
         b.innerHTML = svgBeacon + svgRing;
         b.title = (mode === 'off') ? 'ALARM PANIC — przytrzymaj 2 s' : ('PANIC ' + mode.toUpperCase() + ' — kliknij, żeby wyłączyć');
     }
@@ -698,13 +683,6 @@ camera_render('doorbell_sd', '', true);
     var curT    = 0;                                    // stempel dzwonka z api (0 = cisza)
     if (window._dbRingAck == null) window._dbRingAck = 0;
 
-    if (!document.getElementById('dbRingCss')) {
-        var rst = document.createElement('style');
-        rst.id = 'dbRingCss';
-        rst.textContent = '@keyframes dbRingPulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(76,175,80,.65)}'
-            + '50%{transform:scale(1.1);box-shadow:0 0 0 40px rgba(76,175,80,0)}}';
-        document.head.appendChild(rst);
-    }
 
     // Dzwoni -> sluchawka WYCHODZI Z ROGU: wieksza, blizej srodka kadru i z wieksza poswiata,
     // zeby dalo sie w nia trafic bez celowania. Zielen schodzi do 35% krycia — dopoki nie odbierzesz,
@@ -755,13 +733,6 @@ camera_render('doorbell_sd', '', true);
     var old = document.getElementById('audioOv');
     if (old) old.remove();
 
-    if (!document.getElementById('audioOvCss')) {
-        var st = document.createElement('style');
-        st.id = 'audioOvCss';
-        st.textContent = '@keyframes audioOvPulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(220,40,40,.55)}'
-            + '50%{transform:scale(1.06);box-shadow:0 0 0 22px rgba(220,40,40,0)}}';
-        document.head.appendChild(st);
-    }
 
     // z-index 9999: nad sluchawka (10), nakladkami domu i rolety (12) oraz loaderem.
     var ov = document.createElement('div');

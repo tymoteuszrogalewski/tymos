@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../inc/icons.inc.php';
 // Widget sterowania klimatem/basenem (panel_heat). Od 2026-10-18 JEDNA karta: diagram reku,
 // pod nim jeden wiersz z oboma termostatami i zebatka nastaw (bez naglowka Ogrzewanie). Raporty
 // ciepla sa zakladkami okna wykresow reku (klik w wymiennik, card_reku_flow).
@@ -42,7 +43,7 @@ if ($db) { $db->select_db('tymos'); }
       <button class="therm-btn" data-d="0.5">+</button>
     </div>
     <button id="piec-gear" title="Dosypanie pelletu">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <?= tym_icon('gear', 16) ?>
     </button>
   </div>
 

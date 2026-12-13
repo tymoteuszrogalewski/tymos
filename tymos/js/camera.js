@@ -236,7 +236,6 @@ function tymosCameraInit(cfg) {
 
     window[RESTART_VAR] = start;
     window[ID + '_stop'] = function() { dead = true; stop(); };
-    window[ID + '_pause'] = function() { clearInterval(watchdog); watchdog = null; window[ID + '_watchdog'] = null; };
 
     // "Odbierz rozmowe" (przycisk phone) — otwiera OSOBNY PeerConnection do backchannel streamu
     // (np. doorbell_talk) z audio DWUKIERUNKOWYM:

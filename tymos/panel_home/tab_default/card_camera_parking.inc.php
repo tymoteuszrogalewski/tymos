@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../inc/icons.inc.php';
 require_once __DIR__ . '/../../inc/camera.inc.php';
 // ROSZADA KAMER 2026-09-06: parking_* = kamera .197, basen_* = kamera .145 (kadr ogrod/basen).
 // 'ogrod_sd' (kamera .243 na przyszlym maszcie) jest w go2rtc, ale NIE w przelaczniku — kamera
@@ -23,9 +24,10 @@ window.camParkingActive = function () {
     var on = false;
 
     var btn = document.createElement('button');
-    btn.style.cssText = 'position:absolute;bottom:12px;right:12px;z-index:10;border:none;border-radius:50%;cursor:pointer;width:44px;height:44px;display:flex;align-items:center;justify-content:center;padding:0;background:rgba(0,0,0,0.3);color:rgba(255,255,255,0.85);transition:background 0.15s,color 0.15s;-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none;';
-    var svgOn  = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
-    var svgOff = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
+    btn.className = 'cam-btn cam-ov';
+    btn.style.cssText = 'bottom:12px;right:12px';
+    var svgOn  = <?= json_encode(tym_icon('speaker')) ?>;
+    var svgOff = <?= json_encode(tym_icon('speaker-off')) ?>;
     btn.innerHTML = svgOff;
 
     btn.onclick = function() {
@@ -83,11 +85,8 @@ window.camParkingActive = function () {
 
     var b = document.createElement('button');
     b.id = 'camQualityBtn';
-    b.style.cssText = 'position:absolute;bottom:12px;right:64px;z-index:12;'
-        + 'border:none;border-radius:50%;cursor:pointer;width:44px;height:44px;display:flex;'
-        + 'align-items:center;justify-content:center;padding:0;font:700 15px/1 system-ui,sans-serif;'
-        + 'letter-spacing:0.5px;transition:background 0.15s,color 0.15s;'
-        + '-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none;';
+    b.className = 'cam-btn cam-ov';
+    b.style.cssText = 'bottom:12px;right:64px;z-index:12;font:700 15px/1 system-ui,sans-serif;letter-spacing:0.5px';
 
     function biezacy() { return window[ID + '_stream'] || 'parking_sd'; }
 
@@ -132,18 +131,9 @@ window.camParkingActive = function () {
     var b = document.createElement('button');
     b.id = 'menuBtn';
     b.title = 'Ustawienia';
-    b.style.cssText = 'position:absolute;top:12px;left:12px;z-index:12;border:none;border-radius:50%;'
-        + 'cursor:pointer;width:44px;height:44px;display:flex;align-items:center;justify-content:center;'
-        + 'padding:0;background:rgba(0,0,0,0.3);color:rgba(255,255,255,0.85);'
-        + '-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none;';
-    b.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
-        + 'stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/>'
-        + '<path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 '
-        + '1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 '
-        + '1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 '
-        + '4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 '
-        + '1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83'
-        + 'l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
+    b.className = 'cam-btn cam-ov';
+    b.style.cssText = 'top:12px;left:12px;z-index:12';
+    b.innerHTML = <?= json_encode(tym_icon('gear')) ?>;
     b.onclick = function() { loadPanel('admin'); };
     wrap.appendChild(b);
 })();
@@ -216,7 +206,7 @@ window.camParkingActive = function () {
             if (d && d.ok) { last = d; paint(); }
         });
     }
-    // UWAGA: przywracamy 'grid', nie '' — pusty string KASUJE display z elementu i nakladka
+    // UWAGA: przywracamy 'flex', nie '' — pusty string KASUJE display z elementu i nakladka
     // wraca do block, przez co ikony ladowaly pod wartosciami zamiast obok nich.
     function visBox() { box.style.display = window.camParkingActive() ? 'flex' : 'none'; }
     v.addEventListener('camswitch', visBox);
@@ -315,12 +305,8 @@ window.camParkingActive = function () {
 
     function paintZigbee(st) {
         var b = document.createElement('button');
-        b.id = 'zbBtn';
-        b.style.cssText = 'pointer-events:auto;border:none;border-radius:50%;cursor:pointer;'
-            + 'width:44px;height:44px;display:flex;align-items:center;justify-content:center;padding:0;'
-            + 'background:rgba(0,0,0,0.3);'
-            + '-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none;'
-            + (st.on ? 'animation:zbPulse 1.2s ease-in-out infinite;' : '');
+        b.className = 'cam-btn';
+        b.style.cssText = 'pointer-events:auto;' + (st.on ? 'animation:zbPulse 1.2s ease-in-out infinite;' : '');
         b.innerHTML = svgZigbee(st.on, st.offline);
         b.title = st.offline
             ? 'Zigbee2MQTT nie działa — koordynator niedostępny. Sterowanie Zigbee stoi.'
@@ -396,8 +382,8 @@ window.camParkingActive = function () {
             if (slotMroz.firstChild) return;
             var m = document.createElement('div');
             m.title = 'Blokada mrozowa: pompa ogrodowa wyłączona, podlewanie i basen wstrzymane. Zdjęcie powyżej 7°C';
-            m.style.cssText = 'width:44px;height:44px;border-radius:50%;display:flex;align-items:center;'
-                + 'justify-content:center;background:rgba(0,0,0,0.3);';
+            m.className = 'cam-btn';
+            m.style.cursor = 'default';
             m.innerHTML = svgMroz();
             slotMroz.appendChild(m);
         });
@@ -431,9 +417,8 @@ window.camParkingActive = function () {
             (d.on ? d.typy : []).forEach(function(t){
                 var m = document.createElement('div');
                 m.title = (d.wystawione ? 'Śmieci wystawione: ' : 'Wystaw śmieci: ') + (NAZWA_SMIECI[t] || t) + ' (wywóz ' + d.dt + ')';
-                m.style.cssText = 'width:44px;height:44px;border-radius:50%;display:flex;align-items:center;'
-                    + 'justify-content:center;background:rgba(0,0,0,0.3);'
-                    + (d.wystawione ? '' : 'animation:zbPulse 1.6s ease-in-out infinite;');   // pulsuje do wystawienia
+                m.className = 'cam-btn';
+                if (!d.wystawione) m.style.animation = 'zbPulse 1.6s ease-in-out infinite';   // pulses until put out
                 var kolor = KOLOR_SMIECI[t] || '#9ca3af';
                 m.innerHTML = svgKosz(kolor, d.wystawione);
                 if (!d.wystawione) {
@@ -469,19 +454,6 @@ window.camParkingActive = function () {
         });
     }
 
-    if (!document.getElementById('zbPulseCss')) {
-        var st = document.createElement('style');
-        st.id = 'zbPulseCss';
-        st.textContent = '@keyframes zbPulse{0%,100%{opacity:1}50%{opacity:.35}}';
-        document.head.appendChild(st);
-    }
-    if (!document.getElementById('grzPulseCss')) {
-        var st2 = document.createElement('style');
-        st2.id = 'grzPulseCss';
-        st2.textContent = '@keyframes grzPulse{0%,100%{transform:scale(1);opacity:1}'
-            + '50%{transform:scale(1.14);opacity:.55}}';
-        document.head.appendChild(st2);
-    }
 
     load();
     loadZigbee();
@@ -519,17 +491,6 @@ window.camParkingActive = function () {
         + 'animation:pralkaRing 1.6s ease-out infinite;'
         + '-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none;';
     // Jak dzwoniacy telefon (user): fale rozchodza sie od przycisku, ikona w srodku drga seriami.
-    if (!document.getElementById('pralkaRingCss')) {
-        var st = document.createElement('style');
-        st.id = 'pralkaRingCss';
-        st.textContent = '@keyframes pralkaRing{0%{box-shadow:0 0 0 0 rgba(25,118,210,.7),0 0 0 0 rgba(25,118,210,.5)}'
-            + '70%{box-shadow:0 0 0 26px rgba(25,118,210,0),0 0 0 48px rgba(25,118,210,0)}'
-            + '100%{box-shadow:0 0 0 0 rgba(25,118,210,0),0 0 0 0 rgba(25,118,210,0)}}'
-            + '@keyframes pralkaShake{0%,40%,100%{transform:rotate(0)}5%,15%,25%,35%{transform:rotate(-14deg)}'
-            + '10%,20%,30%{transform:rotate(14deg)}}'
-            + '#pralkaBtn svg{animation:pralkaShake 1.6s ease-in-out infinite}';
-        document.head.appendChild(st);
-    }
     // pralka: obudowa, panel, okno bebna
     b.innerHTML = '<svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" '
         + 'stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/>'
