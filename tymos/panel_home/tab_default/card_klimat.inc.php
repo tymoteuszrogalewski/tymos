@@ -18,8 +18,6 @@ require_once __DIR__ . '/../../inc/icons.inc.php';
 .th2-n b{font-size:14px;font-weight:400;color:#ddd}
 .therm-cur{color:#8a8a8a;font-size:12px}
 .th2 #piec-gear{margin-left:0}
-.therm-btn{width:36px;height:34px;border:none;border-radius:8px;background:#262626;color:#dcdcdc;font-size:20px;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.therm-btn:active{background:#3a3a3a}
 .therm-tgt{min-width:40px;text-align:center;font-size:15px;font-weight:600;color:#fff}
 </style>
 

@@ -383,19 +383,22 @@
   });
 
   // Stan biegu, bypassu i chlodnic siedzi w klimat_state (te same helpery, co segmenty w widgecie klimatu).
+  function applyCtl(d){
+      if (!d || !d.ok) return;
+      st = d;
+      // BRAK ODCZYTU => kreska zamiast liczby; nie zgadujemy nastawy.
+      var kt = parseFloat(d.komfort_target);
+      set('v_komfort', isNaN(kt) ? '\u21E2 —' : '\u21E2 ' + kt.toFixed(1).replace('.', ',') + '\u00B0C');
+      draw();
+  }
   function pollCtl(){
       if (!$('.rkf').length) return;
-      $.getJSON('api.php?action=klimat_state', function(d){
-          if (!d || !d.ok) return;
-          st = d;
-          // BRAK ODCZYTU => kreska zamiast liczby; nie zgadujemy nastawy.
-          var kt = parseFloat(d.komfort_target);
-          set('v_komfort', isNaN(kt) ? '\u21E2 —' : '\u21E2 ' + kt.toFixed(1).replace('.', ',') + '\u00B0C');
-          draw();
-      });
+      $.getJSON('api.php?action=klimat_state', applyCtl);
   }
   draw();
-  pollCtl();
+  // First state comes with the HTML (same memoized klimat_state as card_klimat), no request on start.
+  var INIT_CTL = <?= json_encode(card_initial_state('klimat_state'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+  if (INIT_CTL && INIT_CTL.ok) applyCtl(INIT_CTL); else pollCtl();
   // Karta wchodzi przez include w card_klimat, wiec siedzi na ekranie glownym, a jej skrypt leci
   // od nowa przy kazdym przejsciu panelu. Bez tego guardu kazde przejscie dokladalo kolejny poller,
   // a stary tykal do przeladowania strony.
@@ -403,10 +406,7 @@
   window.rkfCtlTimer = setInterval(pollCtl, 15000);
   if (typeof cardOnUnload === 'function') cardOnUnload(function() { clearInterval(window.rkfCtlTimer); window.rkfCtlTimer = null; });
 
-  function tcol(t){ if (t == null || isNaN(t)) return '#888'; t = Math.max(14, Math.min(27, t)); var f = (t-14)/13;
-    return 'rgb(' + Math.round(90+f*165) + ',' + Math.round(170-f*80) + ',' + Math.round(255-f*185) + ')'; }
   function n(v){ return (v == null || isNaN(v)) ? null : parseFloat(v); }
-  function fmt(t, h){ t = n(t); var s = (t == null) ? '—' : (t.toFixed(1).replace('.', ',') + '°'); if (h != null && !isNaN(h)) s += ' ' + Math.round(h) + '%'; return s; }
   function set(id, txt){ var e = document.getElementById(id); if (e) e.textContent = txt; }
   var NS = 'http://www.w3.org/2000/svg';
   function setTH(id, t, h){ // temp (bold) + wilg (chudsza, .h)

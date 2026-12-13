@@ -9,8 +9,3 @@
 /* Detail header (urzadzenia) */
 .admin-scope .detail-title { font-size:16px; margin-bottom:4px; }
 .admin-scope .detail-sub   { font-size:12px; color:var(--text-dim); margin-bottom:12px; }
-.admin-scope .field-row    { display:flex; align-items:center; gap:10px; padding:6px 0; border-bottom:1px solid var(--border); }
-.admin-scope .field-row:last-child { border-bottom:none; }
-.admin-scope .field-name   { flex:1; font-size:13px; }
-.admin-scope .field-type   { font-size:11px; color:var(--text-dim); width:80px; }
-.admin-scope .field-val    { font-size:13px; color:var(--accent); width:100px; text-align:right; }
