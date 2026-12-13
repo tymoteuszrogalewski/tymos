@@ -31,7 +31,7 @@ ADMIN_OK=""         # ESPHome 6052, Zigbee2MQTT 8080, go2rtc API 1984, RTSP 8554
 WWW_OK=""           # 80, 443, WebRTC 8555 tcp/udp
 MQTT_OK=""          # mosquitto 1883
 ONVIF_OK=""         # ONVIF events webhook 8585 (cameras)
-MDNS_IN="yes"       # accept mDNS (udp 5353) from LAN
+MDNS_OK=""          # who may send mDNS (udp 5353) to the Pi ; empty = whole LAN
 LAN_OUT_OK=""       # LAN devices the Pi may connect to ; empty = whole LAN
 TS_OUT_OK=""        # Tailscale peers the Pi may connect to ; empty = all peers
 OUT_TCP="80 443"    # internet ports the Pi may connect to
@@ -122,9 +122,15 @@ render() {
     echo "        icmpv6 type { echo-request, destination-unreachable, packet-too-big, time-exceeded, parameter-problem, nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert, mld-listener-query } accept"
     echo "        udp sport 67 udp dport 68 accept comment \"DHCP reply\""
     echo "        udp dport 41641 accept comment \"Tailscale direct\""
-    if [ "$MDNS_IN" = "yes" ]; then
-        echo "        ip saddr { $lan4 } udp dport 5353 accept comment \"mDNS\""
-        echo "        ip6 saddr fe80::/10 udp dport 5353 accept comment \"mDNS\""
+    # log mode: record who sends mDNS, so MDNS_OK can be filled in (tymos-fw.sh report)
+    if [ "$IN_MODE" = "log" ]; then
+        echo "        udp dport 5353 limit rate 20/minute burst 20 packets log prefix \"tymos-fw MDNS seen: \" level info"
+    fi
+    if [ -z "$MDNS_OK" ]; then
+        echo "        ip saddr { $lan4 } udp dport 5353 accept comment \"mdns: list empty = whole LAN\""
+        echo "        ip6 saddr fe80::/10 udp dport 5353 accept comment \"mdns: list empty = whole LAN\""
+    else
+        allow_from "mdns" "$MDNS_OK" "udp dport 5353"
     fi
     allow_from "ssh"   "$SSH_OK"   "tcp dport 22"
     allow_from "admin" "$ADMIN_OK" "tcp dport { 6052, 8080, 1984, 8554 }"
@@ -136,6 +142,11 @@ render() {
     fi
     allow_from "mqtt"  "$MQTT_OK"  "tcp dport 1883"
     allow_from "onvif" "$ONVIF_OK" "tcp dport 8585"
+    # Known noise, not logged (blocked in drop mode): broadcasts/multicasts of other devices
+    # (router discovery, Steam, IGMP, HiFi announcements) and SSDP answers to tailscaled's
+    # UPnP probe (TymOS itself does not use SSDP).
+    echo "        meta pkttype { broadcast, multicast } $(policy_of "$IN_MODE") comment \"noise: LAN broadcast/multicast\""
+    echo "        udp sport 1900 $(policy_of "$IN_MODE") comment \"noise: SSDP answers\""
     end_of_chain IN "$IN_MODE"
     echo "    }"
 
@@ -177,6 +188,8 @@ render() {
         echo "        ip daddr != { $PRIVATE4 } udp dport { $port_list } accept comment \"internet udp\""
         echo "        ip6 daddr != { $PRIVATE6 } udp dport { $port_list } accept comment \"internet udp\""
     fi
+    # tailscaled UPnP probe - not needed (no UPnP on the router), not logged
+    echo "        ip daddr 239.255.255.250 udp dport 1900 $(policy_of "$OUT_MODE") comment \"noise: SSDP probe\""
     end_of_chain OUT "$OUT_MODE"
     echo "    }"
     echo "}"

@@ -16,7 +16,7 @@ ADMIN_OK=""         # ESPHome 6052, Zigbee2MQTT 8080, go2rtc API 1984, RTSP 8554
 WWW_OK=""           # 80, 443, WebRTC
 MQTT_OK=""          # mosquitto 1883
 ONVIF_OK=""         # cameras sending ONVIF events (8585)
-MDNS_IN="yes"
+MDNS_OK=""          # who may send mDNS to the Pi (ESPHome, Cast); empty = whole LAN
 
 # where the Pi may connect
 LAN_OUT_OK=""       # empty = whole LAN_NET
