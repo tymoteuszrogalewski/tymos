@@ -130,6 +130,25 @@ if (!empty($targets[$target]['dedup'])) {
 if (strpos($target, 'dzwonek') === 0) {
     $db->query("INSERT INTO settings (k, v) VALUES ('doorbell_last_ring', '" . time() . "') "
              . "ON DUPLICATE KEY UPDATE v = VALUES(v)");
+    doorbell_talk_prewarm();
+}
+
+// Answering the doorbell in the kiosk opens go2rtc `doorbell_talk`: a second RTSP connection to the
+// camera (backchannel for the mic) + ffmpeg AAC->Opus. Cold that takes ~2.8 s before any audio,
+// warm ~0.2 s. So on every ring a dummy consumer holds the stream open for 180 s (time to notice
+// the ring, e.g. while driving); a new ring restarts the window. Only after a ring: the camera
+// keeps the second stream just as long as a call would anyway (Reolink: max 2 streams).
+function doorbell_talk_prewarm() {
+    $pidFile = '/tmp/tymos/talk_warm.pid';
+    $old = (int)@file_get_contents($pidFile);
+    if ($old > 1 && is_dir("/proc/$old") && strpos((string)@file_get_contents("/proc/$old/cmdline"), 'doorbell_talk') !== false) {
+        posix_kill($old, SIGTERM);   // our own previous warm-up (checked by its cmdline), by PID
+    }
+    $cmd = 'setsid timeout 180 ffmpeg -nostdin -loglevel error -rtsp_transport tcp '
+         . '-i "rtsp://127.0.0.1:8554/doorbell_talk?audio=opus" -map 0:a -c copy -f null - '
+         . '>/dev/null 2>&1 & echo $!';
+    $pid = (int)trim((string)shell_exec($cmd));
+    if ($pid > 1) { @mkdir('/tmp/tymos', 0777, true); @file_put_contents($pidFile, $pid); }
 }
 
 // Polityka -> czy wysylamy i na ktory czat
