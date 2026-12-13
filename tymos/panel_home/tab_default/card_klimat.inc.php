@@ -98,13 +98,7 @@ if ($db) { $db->select_db('tymos'); }
     // Nastawy sa w `#piec-cfg` na stale; doladowywane jest tylko dosypanie pelletu, wiec
     // leci do osobnego `#piec-cfg-box` — inaczej .html() zdmuchnaloby wiersze nad nim.
     var $box = $('#piec-cfg-box');
-    if (!$box.data('loaded')) {
-      $box.data('loaded', 1).html('<div style="padding:10px 2px;color:#777;font-size:13px">Ładowanie…</div>');
-      $.get('cnt.php?panel=home&tab=default&card=pellet_add&_=' + Date.now(), function(html){
-        $box.html(html);
-        execScripts($box[0]);
-      });
-    }
+    cardLoadInto($box, 'pellet_add');
   });
 
   // Termostaty: +/- docelowej (helper salon_termostat/liwia_termostat), z limitami per pokoj

@@ -334,9 +334,8 @@ endif; // card_expanded()
   if ($('#tc-tabs').length) tcTab(window.tcTab || 'bufor');
 
   // swipe.inc.js wola ten hook po gescie — zapamietaj pozycje biezacej zakladki
-  var _prevOnIdx = window.swOnIdx;
-  window.swOnIdx = function(divId) {
-      if (typeof _prevOnIdx === 'function') _prevOnIdx(divId);
+  // One hook per card in window.swHooks (keyed), so cards don't overwrite or chain each other.
+  (window.swHooks = window.swHooks || {}).temps = function(divId) {
       if (divId === 'tc_rep' && window.tcTab && window.tcTab !== 'temp') {
           window.tcIdx = window.tcIdx || {};
           window.tcIdx[window.tcTab] = (window.swIdx || {}).tc_rep;

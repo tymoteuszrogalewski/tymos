@@ -35,8 +35,8 @@ return [
             ],
             [
                 // Pogoda NAD cenami: prognoza na dzis i jutro (weather_hourly, import co 30 min).
-                // refresh 1800 = kiosk sam podciaga swiezsza prognoze, bo ta zmienia sie w ciagu dnia.
-                ['name' => 'pogoda', 'refresh' => 1800],
+                // refresh 1800000 ms (30 min) = kiosk sam podciaga swiezsza prognoze, bo ta zmienia sie w ciagu dnia.
+                ['name' => 'pogoda', 'refresh' => 1800000],
                 ['name' => 'pstryk', 'swipe' => $swipePstryk, 'swipeIdx' => 7],
                 // Rozwiniecie karty `pstryk` (klik w wykres cen) — OSOBNA karta, nie div w srodku.
                 // Gdyby siedziala w `pstryk`, swipe po dniach przesuwalby i chowal ja razem z wykresem

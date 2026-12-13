@@ -32,17 +32,17 @@ if (!in_array($tab, $validTabs, true)) $tab = $defaultTab;
 // --- żądanie karty ---
 $card = $_GET['card'] ?? '';
 if ($card !== '') {
-    // Dynamiczne karty auto_temp_* i auto_battery
-    if (strpos($card, 'auto_temp_') === 0 || $card === 'auto_battery') {
-        header('Content-Type: text/html; charset=UTF-8');
-        include __DIR__ . "/inc/auto_cards.inc.php";
-        exit;
-    }
     $validCards = scanCards($panel, $tab);
     if (!in_array($card, $validCards, true)) jsonErr('invalid card');
 
     $cardFile = __DIR__ . "/panel_{$panel}/tab_{$tab}/card_{$card}.inc.php";
 
+    // No DB connection: cards that query it would die with a fatal error. 503 lets loadCard
+    // show "Blad ladowania" and retry on its own (cards that never touch $db still render).
+    if ($db === null && strpos(file_get_contents($cardFile), '$db') !== false) {
+        http_response_code(503);
+        exit;
+    }
     header('Content-Type: text/html; charset=UTF-8');
     include $cardFile;
     exit;

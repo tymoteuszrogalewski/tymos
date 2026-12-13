@@ -128,14 +128,7 @@
     var $box = $('#irr-cfg'), $in = $('#irr-cfg-in');
     $(this).addClass('on');
     winShow($box[0], function(){ loadCard('home', 'default', 'woda', 0, 'fade'); });
-    if (!$box.data('loaded')) {
-      $box.data('loaded', 1);
-      $in.html('<div style="padding:10px 2px;color:#777;font-size:13px">Ładowanie…</div>');
-      $.get('cnt.php?panel=home&tab=default&card=irrigation_cfg&_=' + Date.now(), function(html){
-        $in.html(html);
-        execScripts($in[0]);
-      });
-    }
+    cardLoadInto($in, 'irrigation_cfg');
   });
 
   function grp(key){ return $w.find('.seg[data-key="' + key + '"] .seg-btn'); }

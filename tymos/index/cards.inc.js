@@ -104,13 +104,35 @@ function loadCard(panel, tab, card, refresh, slideFrom, divId, params) {
         }
     }).fail(function() {
         if (renderGen !== gen) return;
-        $('#card_' + divId).html('<div class="card-error">Blad ladowania</div>');
-        if (refresh > 0) {
-            cardTimers[divId] = setTimeout(function() {
-                if (renderGen !== gen) return;
-                if ($('#card_' + divId).length) loadCard(panel, tab, card, refresh, null, divId, params);
-            }, refresh);
-        }
+        var $el = $('#card_' + divId);
+        if (!$el.length) return;
+        var $sw = $el.find('.card-sw');
+        cardRunCleanup($el[0]);
+        cardSetHtml($sw.length ? $sw[0] : $el[0], '<div class="card-error">Blad ladowania</div>');
+        // Cards without auto-refresh (refresh 0) would otherwise stay broken until a page reload.
+        cardTimers[divId] = setTimeout(function() {
+            if (renderGen !== gen) return;
+            if ($('#card_' + divId).length) loadCard(panel, tab, card, refresh, null, divId, params);
+        }, refresh > 0 ? refresh : 10000);
+    });
+}
+
+// Loads a card's HTML into a box inside another card (expandable sections), once.
+// Uses cardSetHtml + execScripts, so the scripts run exactly once (jQuery .html() runs them twice).
+function cardLoadInto(box, card, params, done) {
+    var $box = $(box);
+    if (!$box.length) return;
+    if ($box.data('loaded')) { if (done && $box.data('loaded') === 2) done(); return; }
+    $box.data('loaded', 1);
+    cardSetHtml($box[0], '<div class="card-loading">Ładowanie…</div>');
+    $.get('cnt.php?panel=home&tab=default&card=' + encodeURIComponent(card) + (params || '') + '&_=' + Date.now(), function(html) {
+        cardSetHtml($box[0], html);
+        execScripts($box[0]);
+        $box.data('loaded', 2);
+        if (done) done();
+    }).fail(function() {
+        $box.removeData('loaded');
+        cardSetHtml($box[0], '<div class="card-error">Blad ladowania</div>');
     });
 }
 

@@ -48,8 +48,16 @@ function tymosCameraInit(cfg) {
     var mic_pc = null;
     // Osobny PeerConnection dla "sluchania" (audio recvonly z tego samego streamu — np. ptaszki w ogrodzie)
     var listen_pc = null;
+    // Retry after a failed handshake. Kept here so stop()/unload can cancel it: a stray timer of an
+    // old closure would otherwise find the NEW <video> (same id) and open a second stream.
+    var retryTimer = null, dead = false;
+    function retry() {
+        clearTimeout(retryTimer);
+        retryTimer = setTimeout(function() { if (!dead && !document.hidden && document.getElementById(ID)) start(); }, 3000);
+    }
 
     function stop() {
+        clearTimeout(retryTimer); retryTimer = null;
         clearInterval(watchdog);
         watchdog = null;
         window[ID + '_watchdog'] = null;
@@ -64,6 +72,7 @@ function tymosCameraInit(cfg) {
 
     function start() {
         stop();
+        dead = false;   // an explicit start (pageshow restart) revives a stopped player
         var video = document.getElementById(ID);
         if (!video) return;
         var localPc = new RTCPeerConnection();
@@ -93,7 +102,7 @@ function tymosCameraInit(cfg) {
             }
             if (pc.iceConnectionState === 'failed') {
                 clearTimeout(_disconnectedTimer); _disconnectedTimer = null;
-                if (!document.hidden && document.getElementById(ID)) setTimeout(start, 3000);
+                retry();
             }
             // disconnected: daj 15s na powrot, potem reconnect
             if (pc.iceConnectionState === 'disconnected') {
@@ -151,7 +160,7 @@ function tymosCameraInit(cfg) {
                 var next = Math.min(Math.ceil(cur * 1.2), 2000);
                 sessionStorage.setItem(iceTimeoutKey, String(next));
                 console.log('[cam ' + ID + '] ICE timeout ' + cur + ' -> ' + next + 'ms');
-                if (!document.hidden) setTimeout(start, 3000);
+                retry();
             });
 
         watchdog = window[ID + '_watchdog'] = setInterval(function() {
@@ -226,7 +235,7 @@ function tymosCameraInit(cfg) {
     }
 
     window[RESTART_VAR] = start;
-    window[ID + '_stop'] = stop;
+    window[ID + '_stop'] = function() { dead = true; stop(); };
     window[ID + '_pause'] = function() { clearInterval(watchdog); watchdog = null; window[ID + '_watchdog'] = null; };
 
     // "Odbierz rozmowe" (przycisk phone) — otwiera OSOBNY PeerConnection do backchannel streamu
@@ -430,7 +439,9 @@ function tymosCameraInit(cfg) {
         cardOnUnload(function() {
             document.removeEventListener('visibilitychange', onVisibility);
             if (window[ID + '_tileTimer']) clearInterval(window[ID + '_tileTimer']);
+            dead = true;
             stop();
+            if (_posterObjectUrl) { URL.revokeObjectURL(_posterObjectUrl); _posterObjectUrl = null; }
         });
     }
 

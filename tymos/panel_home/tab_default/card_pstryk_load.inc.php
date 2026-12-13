@@ -228,7 +228,7 @@
   paint();
 
   // Swipe zmienia idx poza tym skryptem — swipe.inc.js wola ten hook po kazdym gescie.
-  window.swOnIdx = function(divId) {
+  (window.swHooks = window.swHooks || {}).pstrykLoad = function(divId) {
       if (divId === 'pstryk_live' || divId === 'pstryk_day') paint();
       // zapamietaj pozycje swipe biezacej zakladki, zeby powrot do niej trafial w to samo miejsce
       if (divId === 'pl_rep' && window.plTab && window.plTab !== 'moc') {

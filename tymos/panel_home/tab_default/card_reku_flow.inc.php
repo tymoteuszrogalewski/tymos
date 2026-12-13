@@ -287,13 +287,7 @@
           var $h = $('#rkf-heat');
           $('#rkf-reku').hide(); $h.show();
           var go = function(){ $h.find('#tc-tabs .tc-vbtn[data-tc="' + tc + '"]').trigger('click'); };
-          if ($h.data('loaded')) { go(); return; }
-          $h.data('loaded', 1).html('<div style="padding:10px 2px;color:#777;font-size:13px">Ładowanie…</div>');
-          $.get('cnt.php?panel=home&tab=default&card=temps&expand=1&_=' + Date.now(), function(html){
-              $h.html(html);
-              execScripts($h[0]);
-              go();
-          });
+          cardLoadInto($h, 'temps', '&expand=1', go);
       }
       var hit = document.getElementById('rkf-hit');
       if (hit) hit.onclick = function() {

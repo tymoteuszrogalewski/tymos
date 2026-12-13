@@ -141,7 +141,7 @@ function _swipeCommit(el, goRight, $strip) {
                         window.swIdx[divId] = newIdx;
                         // hook dla kart, ktore maja WLASNE przyciski nawigacji obok swipe (np. ±24 h
                         // w card_pstryk_load) i musza po gescie odswiezyc ich stan
-                        if (typeof window.swOnIdx === 'function') window.swOnIdx(divId, newIdx);
+                        $.each(window.swHooks || {}, function(k, fn) { fn(divId, newIdx); });
                     }
                     if (cardRefresh > 0) cardTimers[divId] = setTimeout(function() {
                         if (renderGen !== gen || !$('#card_' + divId).length) return;

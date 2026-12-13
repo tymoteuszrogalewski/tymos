@@ -126,6 +126,8 @@ camera_render('doorbell_sd', '', true);
     // znaczy wylacznie ruch.
     var ROL_UP   = '<path d="M12 19V6"/><polyline points="6 12 12 6 18 12"/>';
     var ROL_DOWN = '<path d="M12 5v13"/><polyline points="6 12 12 18 18 12"/>';
+    var rolTimers = [];
+    if (typeof cardOnUnload === 'function') cardOnUnload(function() { rolTimers.forEach(clearTimeout); });
     var rolDir = null;   // kierunek jazdy z ostatniego odczytu (up / down / null)
 
     // Impuls: sterownik gubi pozycje przy pulse, wiec potwierdzeniem jest odswiezenie stanu.
@@ -150,7 +152,9 @@ camera_render('doorbell_sd', '', true);
         }
         // Gestsze doczytania niz przy samej pozycji: podswietlenie ma nadazac za jazda,
         // a przejazd trwa kilkanascie sekund.
-        [600, 1500, 3000, 5000, 8000, 12000, 17000, 23000, 30000].forEach(function(ms){ setTimeout(load, ms); });
+        // Each click restarts the series (fast clicking used to stack them).
+        rolTimers.forEach(clearTimeout);
+        rolTimers = [600, 1500, 3000, 5000, 8000, 12000, 17000, 23000, 30000].map(function(ms){ return setTimeout(load, ms); });
     });
 
     // ======== DLUGIE PRZYTRZYMANIE OKNA = OKIENKO „ALGORYTM ROLETY" (2026-09-09) ========
@@ -191,7 +195,7 @@ camera_render('doorbell_sd', '', true);
         var h = '<div style="background:#232323;border-radius:12px;padding:10px 12px;margin-bottom:10px;'
               + (b.enabled ? '' : 'opacity:.5;') + '">'
               + '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">'
-              + '<div style="font-size:15px;font-weight:700;color:#fff">' + esc(b.title) + (b.id ? ' <span style="color:#666;font-weight:400;font-size:12px">#' + b.id + '</span>' : '') + '</div>'
+              + '<div style="font-size:15px;font-weight:700;color:#fff">' + esc(b.title) + (b.id ? ' <span style="color:#666;font-weight:400;font-size:12px">#' + esc(b.id) + '</span>' : '') + '</div>'
               + '<div style="font-size:12px;color:#888;white-space:nowrap">' + esc(b.when) + '</div></div>'
               + '<div style="font-size:12px;color:#999;margin:4px 0 8px;line-height:1.35">' + esc(b.desc) + '</div>';
         (b.rows || []).forEach(function(r){ h += algoRow(r); });
@@ -203,8 +207,8 @@ camera_render('doorbell_sd', '', true);
         var body = document.getElementById('dbAlgoBody'); if (!body) return;
         var s = d.sun || {}, v = d.vals || {};
         var h = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;font-size:13px;color:#ccc;margin-bottom:12px">'
-              + '<div>roleta: <b style="color:#fff">' + (d.pos == null ? '—' : d.pos + '%') + '</b> (' + esc(d.dir) + ')</div>'
-              + '<div>blokada ręczna: <b style="color:' + (d.lock ? '#e05252' : '#4caf50') + '">' + (d.lock ? 'do ' + d.lock : 'brak') + '</b></div>'
+              + '<div>roleta: <b style="color:#fff">' + (d.pos == null ? '—' : Number(d.pos) + '%') + '</b> (' + esc(d.dir) + ')</div>'
+              + '<div>blokada ręczna: <b style="color:' + (d.lock ? '#e05252' : '#4caf50') + '">' + (d.lock ? 'do ' + esc(d.lock) : 'brak') + '</b></div>'
               + '<div>salon <b style="color:#fff">' + esc(v.salon) + '</b> · komfort <b style="color:#fff">' + esc(v.komfort) + '</b></div>'
               + '<div>słońce <b style="color:#fff">' + esc(v.slonce) + '</b> · cień <b style="color:#fff">' + esc(v.cien) + '</b></div>'
               + '<div>wschód ' + esc(s.sunrise) + ' · zachód ' + esc(s.sunset) + '</div>'
@@ -642,7 +646,6 @@ camera_render('doorbell_sd', '', true);
         btn.style.background = 'rgba(76,175,80,0.85)';
         btn.innerHTML = svgPhone;
         btn.style.transform = 'none';
-        v.muted = true;
         var fn = window[ID + '_mic'];
         if (fn) try { fn(false); } catch(e){}
         setTimeout(function() { hideStatus(); btn.disabled = false; }, 300);
@@ -652,13 +655,16 @@ camera_render('doorbell_sd', '', true);
     function setOn() {
         btn.disabled = true;
         showStatus('Łączenie...');
-        v.muted = false;
-        var fn = window[ID + '_mic'];
-        if (!fn) return;
+        var fn = window[ID + '_mic'], t = curT;
+        if (!fn) { btn.disabled = false; hideStatus(); return; }
         Promise.resolve(fn(true)).then(function(ok) {
             btn.disabled = false;
             if (ok) {
                 on = true;
+                // Answered = this ring is handled (window: survives a card reload). Only on success:
+                // a failed call must keep the handset pulsing.
+                window._dbRingAck = t;
+                ringing = false;
                 hideStatus();
                 btn.style.background = 'rgba(244,67,54,0.85)';
                 btn.innerHTML = svgPhone;
@@ -675,19 +681,11 @@ camera_render('doorbell_sd', '', true);
     btn.style.background = 'rgba(76,175,80,0.85)';
     btn.innerHTML = svgPhone;
 
+    // Answering acknowledges THIS ring (setOn): the 60 s ring window would otherwise make the handset
+    // pulse again after hanging up. The pulse comes back only for a newer ring stamp.
     btn.onclick = function() {
-        if (btn.disabled) return;
-        if (on) { setOff(); }
-        else {
-            // POTWIERDZENIE: odebranie zamyka TEN dzwonek. Bez tego rozlaczenie wracalo do migania,
-            // bo okno dzwonka trwa 60 s i `ringing` bylo dalej true — a odebrana rozmowa znaczy
-            // „obslugane", nie „ktos nadal dzwoni". Pulsar wroci dopiero na NOWSZY stempel.
-            // Znacznik na `window`, zeby przezyl przeladowanie samej karty (loadCard/swipe).
-            window._dbRingAck = curT;
-            setOn();
-        }
-        ringing = false;
-        applyRing();
+        if (on) { setOff(); ringing = false; applyRing(); }
+        else setOn();
     };
     wrap.appendChild(btn);
 
@@ -807,12 +805,14 @@ camera_render('doorbell_sd', '', true);
 
     function unlock() {
         if (window._tymosUnlock) { try { window._tymosUnlock(); } catch(e){} }
-        window._dbUnlocked = true;
         sessionStorage.setItem('db_audio', '1');
         setTimeout(refresh, 300);
     }
-    ov.addEventListener('touchstart', unlock);
-    ov.addEventListener('click', unlock);
+    // touchstart unlocks audio earliest on iOS; the click that follows the same tap is ignored.
+    var lastUnlock = 0;
+    function unlockOnce() { var n = Date.now(); if (n - lastUnlock > 800) { lastUnlock = n; unlock(); } }
+    ov.addEventListener('touchstart', unlockOnce);
+    ov.addEventListener('click', unlockOnce);
 
     // Petla weryfikacyjna co 3 s: kolo widoczne dokladnie wtedy, gdy AudioContext NIE gra.
     // Jesli wroci samo na spokojnie stojacym kiosku => Safari uspilo dzwiek.

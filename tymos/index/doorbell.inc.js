@@ -24,7 +24,6 @@
 
     document.addEventListener('touchstart', _unlock);
     document.addEventListener('click', _unlock);
-    if (sessionStorage.getItem('db_audio')) window._dbUnlocked = true;
 
     // iOS: video playing → unlock audio
     new MutationObserver(function(mutations) {
