@@ -25,3 +25,6 @@ tymos/img/esphome_*.png
 
 # Glosowki lektora — generowane przez usera (licencje TTS / glos), procedura w docs/INSTALL.md
 tymos/snd/*.mp3
+
+# Firewall access lists (IP LAN/Tailscale) - template: etc/firewall/fw.conf.example
+etc/firewall/fw.conf

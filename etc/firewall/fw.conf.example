@@ -1,0 +1,30 @@
+# TymOS firewall settings - copy to fw.conf (not in git) and fill in.
+# Lists: addresses separated by spaces, IPv4/IPv6, single address or network (x.x.x.x/24).
+# EMPTY list = that service is open to everyone (this is the default), "none" = closed.
+#
+# Tailscale: give BOTH addresses of a device (100.x.x.x and fd7a:...) - clients may use either.
+# LAN devices: set a fixed IP (DHCP reservation) in the router; on iPhone/iPad also
+# "Private Wi-Fi Address: Fixed" for your Wi-Fi.
+# A LAN address is only a filter (easy to fake on the same network); Tailscale address = device key.
+
+LAN_NET="192.168.1.0/24"
+ROUTER_IP=""
+
+# who may connect TO the Pi
+SSH_OK=""           # tcp 22
+ADMIN_OK=""         # ESPHome 6052, Zigbee2MQTT 8080, go2rtc API 1984, RTSP 8554
+WWW_OK=""           # 80, 443, WebRTC
+MQTT_OK=""          # mosquitto 1883
+ONVIF_OK=""         # cameras sending ONVIF events (8585)
+MDNS_IN="yes"
+
+# where the Pi may connect
+LAN_OUT_OK=""       # empty = whole LAN_NET
+TS_OUT_OK=""        # empty = all Tailscale peers
+OUT_TCP="80 443"
+OUT_UDP="123 3478"
+
+# drop = block ; log = let through, only log what would be blocked (check: tymos-fw.sh report)
+IN_MODE="drop"
+OUT_MODE="log"
+ROLLBACK_SEC=300
