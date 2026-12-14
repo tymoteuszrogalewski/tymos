@@ -211,7 +211,7 @@ In the Tailscale admin console turn on **MagicDNS** and **HTTPS Certificates**, 
 ```bash
 php scripts/render_etc.php
 utils/tscert_renew.sh          # real Let's Encrypt certificate for the VPN name
-( crontab -l 2>/dev/null; echo "0 4 1 * * /opt/tymos/utils/tscert_renew.sh" ) | crontab -
+( crontab -l 2>/dev/null; echo "0 4 * * * /opt/tymos/utils/tscert_renew.sh" ) | crontab -
 ```
 
 The real certificate matters for Telegram: links in notifications open the panel straight to the doorbell call.

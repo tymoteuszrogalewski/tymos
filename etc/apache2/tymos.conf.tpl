@@ -47,7 +47,7 @@ Protocols h2 http/1.1
 # Let's Encrypt (tailscale cert). Po co: link „Odbierz w TymOS" w powiadomieniu Telegrama musi
 # miec nazwe z TLD (Telegram nie linkuje https://tymos/), a wewnetrzna przegladarka Telegrama na iOS
 # nie akceptuje samopodpisanego certu -> biala strona. Kiosk i https://tymos zostaja na starym vhoscie.
-# Cert i klucz odnawia utils/tscert_renew.sh (cron root, 1. dnia miesiaca) — Let's Encrypt wazny 90 dni.
+# Cert i klucz odnawia utils/tscert_renew.sh (cron root, codziennie) — Let's Encrypt wazny 90 dni.
 <VirtualHost *:443>
     ServerName {{TYMOS_HOST_VPN}}
     DocumentRoot /opt/tymos/tymos
