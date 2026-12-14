@@ -222,3 +222,14 @@ CREATE TABLE `stat1` (
   `linkquality_max` double DEFAULT NULL,
   PRIMARY KEY (`ts`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- Znaczniki zdarzen dla nagran kamer (utils/rec_manager.php trzyma segmenty HD w oknie
+-- [ts - WIN, ts + WIN] na wszystkich kamerach; os czasu pokazuje je jako kropki).
+CREATE TABLE `rec_events` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `ts` int(11) NOT NULL,
+  `src` varchar(32) NOT NULL,
+  `type` varchar(32) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_ts` (`ts`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;

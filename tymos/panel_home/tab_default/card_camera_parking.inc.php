@@ -118,6 +118,26 @@ window.camParkingActive = function () {
     wrap.appendChild(b);
 })();
 
+// HISTORIA NAGRAN (prawa krawedz, nad glosnikiem; po lewej na iPhonie wchodzila na temperatury) — rec.php: os czasu nagran, ten sam kadr co na kafelku
+// (parking albo basen). Nawigacja w tej samej ramce; „Zamknij" w rec.php wraca do ui.php.
+(function(){
+    var v = document.getElementById('cam_parking_sd');
+    if (!v) return;
+    var old = document.getElementById('recBtn');
+    if (old) old.remove();
+    var b = document.createElement('button');
+    b.id = 'recBtn';
+    b.title = 'Historia nagrań';
+    b.className = 'cam-btn cam-ov';
+    b.style.cssText = 'bottom:64px;right:12px;z-index:12';   // right edge, above the speaker button
+    b.innerHTML = <?= json_encode(tym_icon('history')) ?>;
+    b.onclick = function() {
+        var s = String(window['cam_parking_sd_stream'] || 'parking_sd');
+        location.href = 'rec.php?cam=' + (s.indexOf('basen') === 0 ? 'basen' : 'parking');
+    };
+    v.parentElement.appendChild(b);
+})();
+
 // ZEBATKA (lewy gorny rog) — wchodzi PROSTO do panelu admina (gornego paska paneli nie ma).
 // Powrot do HOME: strzalka na poczatku paska zakladek admina (renderSubMenu w panels.inc.js).
 (function(){

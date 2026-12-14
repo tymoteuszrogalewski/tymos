@@ -1,0 +1,18 @@
+[Unit]
+Description=TymOS nagrywanie kamery %i (segmenty HD + podglad poklatkowy, RAM)
+After=go2rtc.service run-tymosrec.mount
+Requires=run-tymosrec.mount
+Wants=go2rtc.service
+
+[Service]
+Type=simple
+ExecStart=/opt/tymos/utils/rec_camera.sh %i
+Restart=always
+RestartSec=5
+Nice=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=tymos-rec-%i
+
+[Install]
+WantedBy=multi-user.target

@@ -104,6 +104,15 @@ if (!in_array($policy, ['wewn', 'zewn', 'always', 'auto'], true)) { tymos_log('E
 $db = new mysqli(DB_HOST, DB_USER, DB_PASS, DB_TYM, DB_PORT);
 if ($db->connect_error) { tymos_log('ERROR', 'alarm_notify: DB ' . $db->connect_error); exit(1); }
 
+// NAGRANIA: kazde zdarzenie (przed polityka alarmu — nagrywamy niezaleznie od zazbrojenia) to znacznik
+// na osi czasu i okno nagrania HD na wszystkich kamerach (utils/rec_manager.php). Zamkniecie drzwi
+// to tylko slad, nie powod do trzymania nagrania.
+if ($target !== 'text' && substr($target, -10) !== '_zamkniete') {
+    $src = preg_replace('/_.*/', '', $target);
+    $db->query("INSERT INTO rec_events (ts, src, type) VALUES (" . time() . ", '"
+             . $db->real_escape_string($src) . "', '" . $db->real_escape_string($target) . "')");
+}
+
 $r     = $db->query("SELECT value FROM helpers WHERE name='alarm_zazbrojony' LIMIT 1");
 $level = ($r && $row = $r->fetch_row()) ? (int)$row[0] : 0;
 
@@ -130,23 +139,42 @@ if (!empty($targets[$target]['dedup'])) {
 if (strpos($target, 'dzwonek') === 0) {
     $db->query("INSERT INTO settings (k, v) VALUES ('doorbell_last_ring', '" . time() . "') "
              . "ON DUPLICATE KEY UPDATE v = VALUES(v)");
-    doorbell_talk_prewarm();
+    // Warm-up + reminder ONLY for the button (dzwonek_gong), not for a person detected at the door.
+    // Tested 2026-12-14: the warm-up does NOT mute the house chimes (only an answered call does, and
+    // during a call the doorbell reports no presses at all). The reminder replays the gong on the
+    // kiosk after 30/60 s if nobody answered and the front door stayed shut (doorbell_remind.php).
+    if ($target === 'dzwonek_gong') {
+        doorbell_talk_prewarm();
+        // Own stamp for the BUTTON: doorbell_last_ring also moves on person detection, which must not
+        // cancel the reminder of a visitor still standing at the door.
+        $ring = time();
+        $db->query("INSERT INTO settings (k, v) VALUES ('doorbell_last_press', '{$ring}') "
+                 . "ON DUPLICATE KEY UPDATE v = VALUES(v)");
+        shell_exec('setsid nohup php ' . escapeshellarg(__DIR__ . '/doorbell_remind.php') . ' ' . $ring . ' >/dev/null 2>&1 &');
+    }
 }
 
 // Answering the doorbell in the kiosk opens go2rtc `doorbell_talk`: a second RTSP connection to the
-// camera (backchannel for the mic) + ffmpeg AAC->Opus. Cold that takes ~2.8 s before any audio,
-// warm ~0.2 s. So on every ring a dummy consumer holds the stream open for 180 s (time to notice
-// the ring, e.g. while driving); a new ring restarts the window. Only after a ring: the camera
-// keeps the second stream just as long as a call would anyway (Reolink: max 2 streams).
+// camera (backchannel for the mic) + ffmpeg AAC->Opus. Cold ~2-3 s, warm well under 1 s. So on every
+// ring a dummy consumer holds the stream open for 180 s; a new ring restarts the window.
+// Holding only the audio does NOT start a "call" on the Reolink (LED stays white, house chimes ring).
+// But once someone has answered, the camera treats the session as a call (solid blue LED, chimes
+// silent) for as long as ANY consumer holds it — so hanging up in TymOS must end the warm-up too:
+// api/doorbell_hangup creates /tmp/tymos/talk_hangup and the watcher below stops ffmpeg within 1 s.
+// (PHP-FPM runs as www-data and cannot signal this root process, hence the flag file.)
 function doorbell_talk_prewarm() {
     $pidFile = '/tmp/tymos/talk_warm.pid';
+    $flag    = '/tmp/tymos/talk_hangup';
     $old = (int)@file_get_contents($pidFile);
     if ($old > 1 && is_dir("/proc/$old") && strpos((string)@file_get_contents("/proc/$old/cmdline"), 'doorbell_talk') !== false) {
-        posix_kill($old, SIGTERM);   // our own previous warm-up (checked by its cmdline), by PID
+        posix_kill(-$old, SIGTERM);  // our own previous warm-up: whole process group (setsid; timeout --foreground stays in it)
     }
-    $cmd = 'setsid timeout 180 ffmpeg -nostdin -loglevel error -rtsp_transport tcp '
-         . '-i "rtsp://127.0.0.1:8554/doorbell_talk?audio=opus" -map 0:a -c copy -f null - '
-         . '>/dev/null 2>&1 & echo $!';
+    @unlink($flag);
+    $ff = 'timeout --foreground 180 ffmpeg -nostdin -loglevel error -rtsp_transport tcp '
+        . '-i "rtsp://127.0.0.1:8554/doorbell_talk?audio=opus" -map 0:a -c copy -f null -';
+    $watch = $ff . ' & F=$!; while kill -0 $F 2>/dev/null; do '
+           . '[ -e ' . $flag . ' ] && { kill $F; break; }; sleep 1; done; rm -f ' . $flag;
+    $cmd = 'setsid bash -c ' . escapeshellarg($watch) . ' >/dev/null 2>&1 & echo $!';
     $pid = (int)trim((string)shell_exec($cmd));
     if ($pid > 1) { @mkdir('/tmp/tymos', 0777, true); @file_put_contents($pidFile, $pid); }
 }

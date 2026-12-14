@@ -14,6 +14,7 @@ const TYM_ICONS = [
     'shield'      => '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
     'shield-off'  => '<path d="M19.69 14a6.9 6.9 0 0 0 .31-2V5l-8-3-3.16 1.18"/><path d="M4.73 4.73L4 5v7c0 6 8 10 8 10a20.29 20.29 0 0 0 5.62-4.38"/><line x1="1" y1="1" x2="23" y2="23"/>',
     'beacon'      => '<path d="M7 18v-5a5 5 0 0 1 10 0v5"/><rect x="5" y="18" width="14" height="3" rx="1"/><line x1="12" y1="2" x2="12" y2="4"/><line x1="4.9" y1="5.4" x2="6.3" y2="6.8"/><line x1="19.1" y1="5.4" x2="17.7" y2="6.8"/><line x1="2" y1="12" x2="3.5" y2="12"/><line x1="20.5" y1="12" x2="22" y2="12"/>',
+    'history'     => '<path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"/><polyline points="3 3 3 8 8 8"/><polyline points="12 7 12 12 15.5 14"/>',
 ];
 
 function tym_icon(string $name, int $size = 22, float $stroke = 2): string {

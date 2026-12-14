@@ -1,0 +1,13 @@
+[Unit]
+Description=TymOS nagrania kamer w RAM (tmpfs, bez swapu)
+# Wersja testowa nagrywania: wszystko w RAM, karta SD nie dostaje ani bajtu.
+# noswap: wideo nie moze wpasc do zram (nie kompresuje sie, tylko pali CPU).
+
+[Mount]
+What=tmpfs
+Where=/run/tymosrec
+Type=tmpfs
+Options=size=800M,noswap,mode=0755,nosuid,nodev,noexec
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,16 @@
+[Unit]
+Description=TymOS nagrania: sprzatanie RAM (bufor przed zdarzeniem, okna zdarzen, limity)
+After=mariadb.service run-tymosrec.mount
+Requires=run-tymosrec.mount
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/php /opt/tymos/utils/rec_manager.php
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=tymos-rec-manager
+
+[Install]
+WantedBy=multi-user.target

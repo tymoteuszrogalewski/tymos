@@ -28,12 +28,15 @@ streams:
   ogrod_sd:
   - rtsp://{{CAM_TAPO_USER}}:{{CAM_TAPO_PASS}}@{{CAM_OGROD_IP}}:554/stream2#transport=udp#video=copy
   - ffmpeg:ogrod_sd#video=copy
+  # Dzwonek (Reolink: max 2 polaczenia). Obraz: JEDNO polaczenie do strumienia glownego
+  # (doorbell_hd), doorbell_sd to jego lokalna kopia z go2rtc (kiosk widzi HD, zero przekodowania).
+  # Rozmowa (doorbell_talk) to OSOBNE polaczenie TYLKO na czas rozmowy: sesja z backchannel=1
+  # oznacza dla Reolinka „trwa rozmowa" — LED swieci na niebiesko, a gong w domu nie dzwoni.
+  # Dlatego backchannel nigdy nie moze wisiec na stale (sprawdzone 2026-12-14).
   doorbell_hd:
   - rtsp://{{DOORBELL_USER}}:{{DOORBELL_PASS}}@{{DOORBELL_IP}}:554/h264Preview_01_main#transport=udp#video=copy#audio=none
-  - ffmpeg:doorbell_hd#video=copy#audio=none
   doorbell_sd:
-  - rtsp://{{DOORBELL_USER}}:{{DOORBELL_PASS}}@{{DOORBELL_IP}}:554/h264Preview_01_sub#transport=udp#video=copy#audio=none
-  - ffmpeg:doorbell_sd#video=copy#audio=none
+  - rtsp://127.0.0.1:8554/doorbell_hd
   doorbell_talk:
   - rtsp://{{DOORBELL_USER}}:{{DOORBELL_PASS}}@{{DOORBELL_IP}}:554/h264Preview_01_sub#transport=udp#video=copy#backchannel=1
   - ffmpeg:doorbell_talk#audio=opus
