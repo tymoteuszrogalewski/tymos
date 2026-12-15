@@ -6,7 +6,8 @@ webrtc:
   listen: :8555
   candidates:
   - {{TYMOS_IP_VPN}}:8555
-  - stun:8555
+  # no STUN: clients come over LAN/Tailscale only (double NAT, no port forward)
+  ice_servers: []
 streams:
   # Plik generowany: scripts/render_etc.php (wartosci {{...}} z tymos/config.inc.php).
   # parking = Tapo C325WB, basen = Tapo C320WS, ogrod = Tapo C325WB (przyszly maszt, DZIS OFFLINE),

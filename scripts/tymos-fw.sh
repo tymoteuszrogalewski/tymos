@@ -162,6 +162,7 @@ render() {
     echo "        oifname \"lo\" accept"
     echo "        ct state established,related accept"
     echo "        meta l4proto { icmp, ipv6-icmp } accept"
+    echo "        ip protocol igmp accept comment \"multicast membership reports\""
     echo "        udp dport 67 accept comment \"DHCP request\""
     echo "        udp sport 41641 accept comment \"Tailscale direct\""
     echo "        ip daddr 224.0.0.251 udp dport 5353 accept comment \"mDNS\""
