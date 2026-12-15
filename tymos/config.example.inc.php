@@ -58,7 +58,7 @@ define('TYMOS_SSH', 'root@tymos');                       // z Maka: backup.sh, u
 define('BACKUP_LOCAL_DIR', '/Users/USER/tymos-backup');   // z Maka: backup.sh
 
 // --- MQTT (mosquitto na Pi) ---
-define('MQTT_HOST', '192.168.1.2');
+define('MQTT_HOST', '127.0.0.1');   // broker listens on localhost only (etc/mosquitto/tymos.conf)
 define('MQTT_USER', 'mqtt_user');
 define('MQTT_PASS', 'password');
 
