@@ -45,6 +45,7 @@ svg { display: block; }
 #view video, #view img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 #zoomOut { position: absolute; right: 10px; bottom: 10px; padding: 6px 11px; border-radius: 12px; color: #fff; font-size: 13px; font-weight: 600; display: none; }
 #msg { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); color: var(--dim); font-size: 15px; text-align: center; pointer-events: none; }
+#msg:not(:empty) { background: rgba(20,20,20,.7); color: #e1e1e1; padding: 8px 14px; border-radius: 12px; z-index: 3; }
 .glass { background: rgba(20,20,20,.55); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,.08); }
 #hud { position: absolute; left: 10px; top: 10px; display: flex; gap: 6px; pointer-events: none; }
 #hud span { padding: 4px 9px; border-radius: 10px; font-size: 12px; font-weight: 600; letter-spacing: .3px; display: inline-flex; align-items: center; gap: 6px; }
@@ -56,16 +57,21 @@ svg { display: block; }
 #time small { font-size: 12px; color: var(--dim); font-weight: 500; margin-left: 8px; }
 #mute { position: absolute; right: 10px; top: 10px; padding: 7px 12px; border-radius: 12px; color: #fff; font-size: 13px; font-weight: 600; display: none; }
 /* controls */
-#ctl, #sel { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
+#ctl { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+#sel { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
+@media (max-width: 420px) { #ctl .ib:not(#bPlay) { width: 42px; height: 42px; } .mid { gap: 8px !important; } }
 .mid { display: flex; align-items: center; gap: 14px; }
 .pill { height: 40px; padding: 0 14px; border-radius: 20px; background: var(--card); font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
 .l { justify-self: start; } .r { justify-self: end; }
 #bPlay { width: 58px; height: 58px; background: var(--accent); color: #fff; box-shadow: 0 4px 16px rgba(3,169,244,.35); }
 #bLive.on { background: rgba(231,76,60,.18); color: #ff6b5b; }
-#bLive i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+#bPrevEv:disabled, #bNextEv:disabled { opacity: .35; }
 #sel { display: none; }
 #selInfo { font-size: 15px; font-weight: 600; color: var(--sel); font-variant-numeric: tabular-nums; }
 #bGo { background: var(--accent); color: #fff; }
+#bAll.save { background: var(--accent); color: #fff; }
+#bAll:disabled { opacity: .6; }
+@media (max-width: 420px) { #bAllT { display: none; } #bAll { padding: 0 11px; } #bGo { padding: 0 12px; } }
 /* timeline */
 #tl { position: relative; height: 104px; background: var(--card); border-radius: var(--r); flex: none; }
 #tl canvas { width: 100%; height: 100%; display: block; border-radius: var(--r); }
@@ -92,18 +98,23 @@ svg { display: block; }
     <button id="zoomOut" class="glass"></button>
   </div>
   <div id="ctl">
-    <button class="pill l" id="bLive"><i></i>Teraz</button>
+    <button class="ib" id="bLive" title="Teraz (na żywo)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/></svg></button>
+    <button class="ib" id="bPrevEv" title="Poprzednie zdarzenie"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="2.4" height="14" rx="1"/><path d="M19 5.6v12.8a.8.8 0 0 1-1.2.7L8.6 12.7a.8.8 0 0 1 0-1.4l9.2-6.4a.8.8 0 0 1 1.2.7z"/></svg></button>
     <div class="mid">
       <button class="ib" id="bBack" title="−10 s"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 12a9.4 9.4 0 1 0 2.75-6.65"/><polyline points="2.4 2.2 2.4 6.9 7.1 6.9"/><text x="12" y="14.4" font-size="6.4" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">10</text></svg></button>
       <button class="ib" id="bPlay" title="Odtwórz / pauza"></button>
       <button class="ib" id="bFwd" title="+10 s"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21.4 12a9.4 9.4 0 1 1-2.75-6.65"/><polyline points="21.6 2.2 21.6 6.9 16.9 6.9"/><text x="12" y="14.4" font-size="6.4" font-weight="700" text-anchor="middle" fill="currentColor" stroke="none">10</text></svg></button>
     </div>
-    <button class="pill r" id="bExp"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4H5v16h3M16 4h3v16h-3"/></svg>Zaznacz</button>
+    <button class="ib" id="bNextEv" title="Następne zdarzenie"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><rect x="16.6" y="5" width="2.4" height="14" rx="1"/><path d="M5 5.6v12.8a.8.8 0 0 0 1.2.7l9.2-6.4a.8.8 0 0 0 0-1.4L6.2 4.9A.8.8 0 0 0 5 5.6z"/></svg></button>
+    <button class="ib" id="bExp" title="Zaznacz fragment do pobrania"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4H5v16h3M16 4h3v16h-3"/></svg></button>
   </div>
   <div id="sel">
     <button class="pill l" id="bCancel">Anuluj</button>
     <span id="selInfo"></span>
-    <button class="pill r" id="bGo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Pobierz</button>
+    <div class="r" style="display:flex; gap:8px; align-items:center">
+      <button class="pill" id="bGo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Pobierz</button>
+      <button class="pill" id="bAll" title="Pobierz ten sam zakres ze wszystkich kamer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="2.5" y="8" width="13" height="10" rx="2"/><path d="M6 5h11a2 2 0 0 1 2 2v8M9.5 2h11a2 2 0 0 1 2 2v8"/></svg><span id="bAllT">Wszystkie</span></button>
+    </div>
   </div>
   <div id="tl"><canvas id="cv"></canvas><div id="tip" class="glass"></div></div>
 </div>
@@ -130,6 +141,12 @@ var vids = [document.getElementById('vidA'), document.getElementById('vidB')], v
 var liveTag = document.getElementById('liveTag'), badge = document.getElementById('badge'), timeEl = document.getElementById('time'), cv = document.getElementById('cv');
 var ctx = cv.getContext('2d'), tl = document.getElementById('tl');
 document.getElementById('close').onclick = function(){ location.href = 'ui.php'; };
+// Mac keyboard: Escape leaves the selection first, then the whole history (back to the TymOS kiosk).
+document.addEventListener('keydown', function(e){
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    if (sel) closeSel(); else location.href = 'ui.php';
+});
 var ICON = { play: '<svg width="26" height="26" viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" fill="currentColor"/></svg>',
              pause: '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4.2" height="14" rx="1.3"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.3"/></svg>' };
 // Event glyphs drawn on the timeline (24x24 paths, stroked white inside a coloured dot).
@@ -145,9 +162,16 @@ function glyphOf(ev) {
     if (/^(parking|basen|ogrod|dzwonek_osoba)/.test(ev.type)) return 'osoba';
     return 'inne';
 }
+// HD from the remote archive (already gone from the Pi's RAM) is violet: on the timeline and in the badge,
+// so a slower start is explained.
+function isRemote(t) { var r = idx && idx.cams[CAM] && idx.cams[CAM].remote || []; for (var i = 0; i < r.length; i++) if (t >= r[i][0] && t < r[i][1]) return true; return false; }
+var badgeK = null;
 function setBadge(k) {
+    if (k === 'hd' && isRemote(pos)) k = 'arch';
+    if (k === badgeK) return; badgeK = k;
     badge.style.display = k ? '' : 'none';
-    badge.innerHTML = k === 'hd' ? '<i style="background:var(--accent)"></i>HD' : k === 'prev' ? '<i style="background:#8a8a8a"></i>Podgląd · co 10 s' : '';
+    badge.innerHTML = k === 'hd' ? '<i style="background:var(--accent)"></i>HD' : k === 'arch' ? '<i style="background:#9575cd"></i>HD · archiwum'
+                    : k === 'prev' ? '<i style="background:#8a8a8a"></i>Podgląd · co 10 s' : '';
 }
 
 var idx = null;               // api rec_index
@@ -161,7 +185,6 @@ var sel = null;               // export selection {a, b} or null
 var fmt = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Warsaw', year: 'numeric', month: '2-digit', day: '2-digit',
                                              hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
 function parts(t) { var s = fmt.format(new Date(t * 1000)); return { d: s.slice(0, 10), h: s.slice(11, 19) }; }
-function fname(t, pre) { var p = parts(t); return pre + p.d.replace(/-/g, '') + '-' + p.h.replace(/:/g, '') + '.jpg'; }
 function now() { return Date.now() / 1000; }
 
 // ---- data ----
@@ -175,20 +198,15 @@ function blockAt(cam, t) {
     for (var i = 0; i < bl.length; i++) if (t >= bl[i][0] && t < bl[i][1]) return { cam: cam, b: bl[i][0], e: bl[i][1] };
     return null;
 }
-function nearest(list, t, maxd) {
-    var best = null, bd = maxd;
-    for (var i = 0; i < list.length; i++) { var d = Math.abs(list[i] - t); if (d <= bd) { bd = d; best = list[i]; } }
-    return best;
-}
 
 // ---- what is on screen for `pos` ----
 function showPreview() {
     var c = idx && idx.cams[CAM]; if (!c) return;
-    var s = nearest(c.prev, pos, 12), f = nearest(c.full, pos, 12);
-    var t = f !== null ? f : s, pre = f !== null ? 'f_' : 's_';
+    // prev = ranges of preview frames (RAM + remote archive); the server picks the nearest frame.
+    var has = c.prev.some(function(r){ return pos >= r[0] - 12 && pos < r[1] + 2; });
     vid.style.visibility = 'hidden';
-    if (t === null) { img.style.display = 'none'; msg.textContent = 'Brak nagrania w tym miejscu'; setBadge(''); return; }
-    var src = 'api.php?action=rec_file&cam=' + CAM + '&f=' + fname(t, pre);
+    if (!has) { img.style.display = 'none'; msg.textContent = 'Brak nagrania w tym miejscu'; setBadge(''); return; }
+    var src = 'api.php?action=rec_frame&cam=' + CAM + '&t=' + Math.round(pos / 5) * 5;
     if (img.getAttribute('src') !== src) img.src = src;
     img.style.display = ''; msg.textContent = ''; setBadge('prev');
 }
@@ -281,6 +299,12 @@ function extend(v) {
         pos = end; commit(true, true);   // new video starts exactly where the old one ends
     });
 }
+// The play/pause button follows what the front video really does (the iOS start-up play() above
+// can outlive a 'no autoplay' commit). A pause made by scrubbing (dragging) is not a user pause.
+vids.forEach(function(v){
+    v.addEventListener('playing', function(){ if (v === vid && !playing && !dragging) { playing = true; updBtns(); } });
+    v.addEventListener('pause', function(){ if (v === vid && playing && !dragging && !pendingBlock && !v.ended) { playing = false; updBtns(); } });
+});
 vids.forEach(function(v){
     v.addEventListener('timeupdate', function(){ if (v === vid && playing && v.duration && v.duration - v.currentTime < 1.5) extend(v); });
     v.addEventListener('ended', function(){ if (v === vid) { extending = false; extend(v); } });
@@ -293,11 +317,6 @@ function t2x(t) { return tl.clientWidth / 2 + (t - pos) * tl.clientWidth / span;
 var STEPS = [5, 10, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600];
 function rr(x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r);
     ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
-function ranges(list, gap) {   // sorted timestamps -> [[a, b], ...] (one preview frame covers 10 s)
-    var out = [];
-    list.forEach(function(t){ if (out.length && t - out[out.length - 1][1] <= gap) out[out.length - 1][1] = t + 10; else out.push([t, t + 10]); });
-    return out;
-}
 var LANE_Y = 36, LANE_H = 18;
 function draw() {
     var W = tl.clientWidth, H = tl.clientHeight; if (!W) return;
@@ -309,10 +328,17 @@ function draw() {
     if (idx) {
         var c = idx.cams[CAM];
         ctx.fillStyle = '#454545';   // preview only
-        ranges(c.prev, 15).forEach(function(r){ if (r[1] > t0 && r[0] < t1) { rr(t2x(r[0]), LANE_Y + 5, Math.max(3, t2x(r[1]) - t2x(r[0])), LANE_H - 10, 4); ctx.fill(); } });
+        c.prev.forEach(function(r){ if (r[1] > t0 && r[0] < t1) { rr(t2x(r[0]), LANE_Y + 5, Math.max(3, t2x(r[1]) - t2x(r[0])), LANE_H - 10, 4); ctx.fill(); } });
         var gr = ctx.createLinearGradient(0, LANE_Y, 0, LANE_Y + LANE_H); gr.addColorStop(0, '#29b6f6'); gr.addColorStop(1, '#0288d1');
         ctx.fillStyle = gr;          // HD of this camera
         c.blocks.forEach(function(b){ if (b[1] > t0 && b[0] < t1) { rr(t2x(b[0]), LANE_Y, Math.max(4, t2x(b[1]) - t2x(b[0])), LANE_H, LANE_H / 2); ctx.fill(); } });
+        var gv = ctx.createLinearGradient(0, LANE_Y, 0, LANE_Y + LANE_H); gv.addColorStop(0, '#9575cd'); gv.addColorStop(1, '#673ab7');
+        (c.remote || []).forEach(function(r){   // remote archive: violet, inside the rounded HD shape
+            if (r[1] <= t0 || r[0] >= t1) return;
+            c.blocks.forEach(function(b){ if (b[1] <= r[0] || b[0] >= r[1]) return;
+                ctx.save(); rr(t2x(b[0]), LANE_Y, Math.max(4, t2x(b[1]) - t2x(b[0])), LANE_H, LANE_H / 2); ctx.clip();
+                ctx.fillStyle = gv; ctx.fillRect(t2x(r[0]), LANE_Y, t2x(r[1]) - t2x(r[0]), LANE_H); ctx.restore(); });
+        });
     }
     // future: soft stripes
     if (xn < W) {
@@ -377,6 +403,7 @@ function draw() {
     var p = parts(pos), today = parts(tn).d === p.d;
     var sub = !today ? p.d.slice(8, 10) + '.' + p.d.slice(5, 7) : (live ? '−' + Math.max(0, Math.round(tn - pos)) + ' s' : '');
     timeEl.innerHTML = p.h + (sub ? '<small>' + sub + '</small>' : '');
+    if (badgeK === 'hd' || badgeK === 'arch') setBadge('hd');   // crossing between RAM and archive while playing
     liveTag.classList.toggle('on', live && playing);
 }
 function updBtns() {
@@ -446,7 +473,24 @@ tl.addEventListener('touchstart', onDown, { passive: false });
 tl.addEventListener('touchmove', onMove, { passive: false });
 tl.addEventListener('touchend', onUp); tl.addEventListener('touchcancel', onUp);
 tl.addEventListener('mousedown', function(e){ onDown(e); window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', function up(ev){ window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', up); onUp(ev); }); });
-tl.addEventListener('wheel', function(e){ e.preventDefault(); span = Math.min(86400, Math.max(20, span * Math.exp(e.deltaY / 300))); }, { passive: false });
+// Mac Magic Mouse / trackpad: up-down = zoom, left-right = scroll time (like dragging). The axis is
+// locked for the whole gesture (until ~250 ms without wheel events), as with one finger on a phone.
+var wg = null;
+tl.addEventListener('wheel', function(e){
+    e.preventDefault();
+    if (!wg) {
+        if (Math.abs(e.deltaX) < 1 && Math.abs(e.deltaY) < 1) return;
+        wg = { axis: Math.abs(e.deltaX) > Math.abs(e.deltaY) ? 'x' : 'y', wasPlaying: playing, t: null };
+        if (wg.axis === 'x') { dragging = true; live = false; if (playing) vid.pause(); }
+    }
+    if (wg.axis === 'y') span = Math.min(86400, Math.max(20, span * Math.exp(e.deltaY / 300)));
+    else { pos = Math.min(now(), pos + e.deltaX * span / tl.clientWidth); frameAt(pos); }
+    clearTimeout(wg.t);
+    wg.t = setTimeout(function(){
+        var g = wg; wg = null;
+        if (g.axis === 'x') { dragging = false; commit(g.wasPlaying && !sel); }
+    }, 250);
+}, { passive: false });
 
 var tipT = null, tipEl = document.getElementById('tip');
 function tip(ev) {   // bubble over the tapped dot: what happened and when (playback starts 5 s earlier)
@@ -532,6 +576,20 @@ function togglePlay() { if (playing) pause(); else { live = false; commit(true);
 view.addEventListener('click', function(){ if (Date.now() - lastTouch > 700) togglePlay(); });
 
 // ---- buttons ----
+// Previous / next event (all cameras): playback starts 5 s before it, as with a tap on its pin.
+function evJump(dir) {
+    if (!idx || !idx.events.length) return;
+    var best = null, t = now();
+    idx.events.forEach(function(ev){
+        var at = ev.ts - 5;
+        if (ev.ts > t) return;
+        if (dir < 0 ? at < pos - 2 && (!best || at > best.ts - 5) : at > pos + 2 && (!best || at < best.ts - 5)) best = ev;
+    });
+    if (!best) return;
+    live = false; pos = best.ts - 5; tip(best); commit(!sel);
+}
+document.getElementById('bPrevEv').onclick = function(){ evJump(-1); };
+document.getElementById('bNextEv').onclick = function(){ evJump(1); };
 function jump(d) { live = false; pos = Math.min(now(), pos + d); commit(playing || true); }
 document.getElementById('bBack').onclick = function(){ jump(-10); };
 document.getElementById('bFwd').onclick = function(){ jump(10); };
@@ -550,12 +608,58 @@ document.getElementById('bExp').onclick = function(){
     document.getElementById('ctl').style.display = 'none'; document.getElementById('sel').style.display = 'grid';
     if (span > 300) span = 120;
 };
-function closeSel() { sel = null; document.getElementById('ctl').style.display = ''; document.getElementById('sel').style.display = 'none'; }
+function closeSel() { allReset(); sel = null; document.getElementById('ctl').style.display = ''; document.getElementById('sel').style.display = 'none'; }
 document.getElementById('bCancel').onclick = closeSel;
+// Something to download in [a, b]: HD, or preview frames (the server then makes a video of them).
+// Without this check an empty range would open the server's 404 page.
+function hasHd(cam, a, b) { var c = idx && idx.cams[cam]; return !!(c && (c.blocks.some(function(x){ return x[1] > a && x[0] < b; })
+                                                                      || c.prev.some(function(r){ return r[1] > a && r[0] < b; }))); }
+var noteT = null;
+function note(t) { msg.textContent = t; clearTimeout(noteT); noteT = setTimeout(function(){ if (msg.textContent === t) msg.textContent = ''; }, 3500); }
 document.getElementById('bGo').onclick = function(){
+    if (!hasHd(CAM, sel.a, sel.b)) { note('Brak nagrania w tym zakresie'); return; }
     var a = document.createElement('a');
     a.href = 'api.php?action=rec_export&cam=' + CAM + '&from=' + Math.floor(sel.a) + '&to=' + Math.ceil(sel.b);
     a.download = ''; document.body.appendChild(a); a.click(); a.remove(); closeSel();
+};
+// The same range from EVERY camera, as separate MP4 files. iPhone/iPad/Safari: one share sheet with
+// all files ("Save N videos" / Files). Safari wants a fresh tap for that after the downloads, so the
+// button turns into "Zapisz N". Other browsers: N ordinary downloads one after another.
+var allFiles = null, bAll = document.getElementById('bAll'), bAllT = document.getElementById('bAllT');
+function allReset() { allFiles = null; bAll.disabled = false; bAll.classList.remove('save'); bAllT.textContent = 'Wszystkie'; bAllT.style.display = ''; }
+function allSave() {
+    var files = allFiles;
+    if (navigator.canShare && navigator.canShare({ files: files })) {
+        navigator.share({ files: files }).then(closeSel, function(e){
+            if (e && e.name === 'NotAllowedError') { bAll.disabled = false; bAll.classList.add('save'); bAllT.textContent = 'Zapisz ' + files.length; bAllT.style.display = 'inline'; }
+            else if (!e || e.name !== 'AbortError') closeSel(); else { bAll.disabled = false; bAll.classList.add('save'); bAllT.textContent = 'Zapisz ' + files.length; bAllT.style.display = 'inline'; }
+        });
+        return;
+    }
+    files.forEach(function(f, i){ setTimeout(function(){
+        var u = URL.createObjectURL(f), a = document.createElement('a');
+        a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function(){ URL.revokeObjectURL(u); }, 60000);
+    }, i * 700); });
+    setTimeout(closeSel, files.length * 700);
+}
+bAll.onclick = function(){
+    if (allFiles) { bAll.disabled = true; allSave(); return; }
+    var from = Math.floor(sel.a), to = Math.ceil(sel.b);
+    var cams = CAMS.filter(function(c){ return hasHd(c, sel.a, sel.b); });
+    if (!cams.length) { note('Brak nagrania w tym zakresie'); return; }
+    bAll.disabled = true; bAllT.style.display = 'inline'; bAllT.textContent = '…';
+    Promise.all(cams.map(function(c){
+        return fetch('api.php?action=rec_export&cam=' + c + '&from=' + from + '&to=' + to).then(function(r){
+            if (!r.ok) return null;
+            var m = /filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') || '');
+            return r.blob().then(function(b){ return new File([b], m ? m[1] : 'TymOS-' + c + '.mp4', { type: 'video/mp4' }); });
+        }, function(){ return null; });
+    })).then(function(list){
+        allFiles = list.filter(Boolean);
+        if (!allFiles.length) { allReset(); note('Brak nagrań HD w tym zakresie'); return; }
+        allSave();
+    });
 };
 
 // iOS blocks autoplay WITH sound outside a touch: start muted (autoplay allowed), and the first touch

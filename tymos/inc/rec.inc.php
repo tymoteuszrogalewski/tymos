@@ -4,6 +4,9 @@
  * Pliki pisze utils/rec_camera.sh do /run/tymosrec (tmpfs), sprzata utils/rec_manager.php.
  *   hd/<kam>/YYYYmmdd-HHMMSS.ts     segmenty HD ~10 s (czas = start segmentu, czas lokalny)
  *   prev/<kam>/s_*.jpg / f_*.jpg    podglad: mala klatka co 10 s / pelna co 5 min
+ *   remote.list                     "kam plik rozmiar": segmenty w archiwum zdalnym (pisze je tam
+ *                                   serwer archiwum); te, ktorych nie ma juz w RAM, ida przez rec_file
+ *                                   z REC_ARCHIVE_URL (tylko config.inc.php, nie w repo)
  */
 date_default_timezone_set('Europe/Warsaw');   // names come from ffmpeg -strftime (local time)
 
@@ -17,19 +20,69 @@ function rec_ts(string $f): int {
         : 0;
 }
 
-/** HD segments of a camera: [[start, dur, basename], ...], oldest first, WITHOUT the one being written. */
+/** Remote archive: [cam => [file => size]] (empty without remote.list or REC_ARCHIVE_URL). */
+function rec_remote(): array {
+    static $r = null;
+    if ($r !== null) return $r;
+    $r = [];
+    if (!defined('REC_ARCHIVE_URL') || !REC_ARCHIVE_URL) return $r;
+    foreach (@file(REC_ROOT . '/remote.list', FILE_IGNORE_NEW_LINES) ?: [] as $l) {
+        $p = explode(' ', $l);
+        if (count($p) === 3 && isset(REC_CAMS[$p[0]])) $r[$p[0]][$p[1]] = (int)$p[2];
+    }
+    return $r;
+}
+
+/** HD segments of a camera: [[start, dur, basename, remote], ...], oldest first, local RAM merged
+ *  with the remote archive (remote = only in the archive), WITHOUT the local one being written. */
 function rec_segments(string $cam): array {
-    $files = glob(REC_ROOT . "/hd/$cam/*.ts") ?: [];
+    $files = array_map('basename', glob(REC_ROOT . "/hd/$cam/*.ts") ?: []);
     sort($files);
+    $writing = $files ? array_pop($files) : null;
+    $all = array_fill_keys($files, false);
+    foreach (rec_remote()[$cam] ?? [] as $f => $sz) if (!isset($all[$f]) && $f !== $writing) $all[$f] = true;
+    ksort($all);
+    $names = array_keys($all);
+    if ($writing) $names[] = $writing;   // only as the successor of the last finished one
     $out = [];
-    for ($i = 0; $i + 1 < count($files); $i++) {
-        $s = rec_ts($files[$i]); $n = rec_ts($files[$i + 1]);
-        $d = $n - $s;
+    for ($i = 0; $i < count($names) && $names[$i] !== $writing; $i++) {
+        $s = rec_ts($names[$i]);
+        $d = isset($names[$i + 1]) ? rec_ts($names[$i + 1]) - $s : 10;
         if ($d <= 0) continue;
         if ($d > REC_GAP) $d = 10;   // segment before a hole: assume the nominal length
-        $out[] = [$s, $d, basename($files[$i])];
+        $out[] = [$s, $d, $names[$i], $all[$names[$i]]];
     }
     return $out;
+}
+
+/** Preview frames of a camera, RAM + remote archive: ['s' => [ts => [name, remote]], 'f' => ...],
+ *  sorted by time (s_ small every 10 s, f_ full every 5 min). Local wins over remote. */
+function rec_frames(string $cam): array {
+    $out = ['s' => [], 'f' => []];
+    if (defined('REC_ARCHIVE_URL') && REC_ARCHIVE_URL) {
+        foreach (@file(REC_ROOT . '/remote_prev.list', FILE_IGNORE_NEW_LINES) ?: [] as $l) {
+            if (strncmp($l, "$cam ", strlen($cam) + 1)) continue;
+            $n = substr($l, strlen($cam) + 1);
+            if (preg_match('/^([sf])_\d{8}-\d{6}\.jpg$/', $n, $m)) $out[$m[1]][rec_ts($n)] = [$n, true];
+        }
+    }
+    foreach (glob(REC_ROOT . "/prev/$cam/*.jpg") ?: [] as $f) {
+        if (@filesize($f) < 1000) continue;
+        $n = basename($f);
+        $out[$n[0] === 'f' ? 'f' : 's'][rec_ts($n)] = [$n, false];
+    }
+    ksort($out['s']); ksort($out['f']);
+    return $out;
+}
+
+/** Frame (full preferred) within $maxd s of $t: [name, remote] or null. */
+function rec_frame_at(array $fr, int $t, int $maxd = 12): ?array {
+    foreach (['f', 's'] as $k) {
+        $best = null; $bd = $maxd + 1;
+        foreach ($fr[$k] as $ts => $v) { $d = abs($ts - $t); if ($d < $bd) { $bd = $d; $best = $v; } elseif ($ts > $t) break; }
+        if ($best) return $best;
+    }
+    return null;
 }
 
 /** Contiguous blocks: [[start, end], ...] */

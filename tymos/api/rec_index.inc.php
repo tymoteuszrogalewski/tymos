@@ -2,14 +2,17 @@
 require_once __DIR__ . '/../inc/rec.inc.php';
 $out = ['now' => time(), 'cams' => []];
 foreach (REC_CAMS as $cam => $label) {
-    $prev = []; $full = [];
-    foreach (glob(REC_ROOT . "/prev/$cam/*.jpg") ?: [] as $f) {
-        if (@filesize($f) < 1000) continue;
-        $b = basename($f);
-        if ($b[0] === 's') $prev[] = rec_ts($b); else $full[] = rec_ts($b);
+    // Preview frames as ranges (a frame covers 10 s; >15 s apart = hole): 3 days of single
+    // timestamps would make this answer ~1 MB every 10 s. The picture itself comes from rec_frame.
+    $prev = [];
+    foreach (rec_frames($cam)['s'] as $t => $v) {
+        if ($prev && $t - $prev[count($prev) - 1][1] <= 15) $prev[count($prev) - 1][1] = $t + 10;
+        else $prev[] = [$t, $t + 10];
     }
-    sort($prev); sort($full);
-    $out['cams'][$cam] = ['label' => $label, 'blocks' => rec_blocks(rec_segments($cam)), 'prev' => $prev, 'full' => $full];
+    $segs = rec_segments($cam);
+    $out['cams'][$cam] = ['label' => $label, 'blocks' => rec_blocks($segs),
+                          'remote' => rec_blocks(array_values(array_filter($segs, fn($x) => $x[3]))),   // drawn in another colour
+                          'prev' => $prev];
 }
 $ev = [];
 $r = $db->query("SELECT ts, src, type FROM rec_events WHERE ts >= " . (time() - 7 * 86400) . " ORDER BY ts");

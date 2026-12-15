@@ -83,3 +83,7 @@ define('DOORBELL_USER',  'admin');
 define('DOORBELL_PASS',  'password');
 
 define('TYMOS_IP', isset($_SERVER['SERVER_ADDR']) && $_SERVER['SERVER_ADDR'] === TYMOS_IP_VPN ? TYMOS_IP_VPN : TYMOS_IP_LAN);
+
+// Camera recordings: optional remote archive of event clips (HTTP, GET /<cam>/<YYYYmmdd-HHMMSS>.ts).
+// Empty = history only from RAM. Set to your own server, e.g. 'http://archive.example:8787'.
+define('REC_ARCHIVE_URL', '');

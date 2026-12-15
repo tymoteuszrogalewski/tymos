@@ -9,6 +9,8 @@
  *  - Reszta segmentow HD jest kasowana. Gdy mimo to HD > HD_CAP, kasujemy najstarsze.
  *  - Podglad 24/7 (prev/*.jpg) zostaje caly, az przekroczy PREV_CAP — wtedy najstarsze.
  *    Male klatki (s_) robi utils/rec_camera.sh, pelne co FULL_SEC (f_) — ten skrypt z go2rtc.
+ *  - archive.list: gotowe segmenty z okien zdarzen ("kam plik rozmiar") — z tej listy zdalny serwer
+ *    archiwum (poza repo) sciaga je do siebie co ~20 s; po wypadnieciu z RAM historia bierze je stamtad.
  * Limity dobrane pod tmpfs 800 MB (run-tymosrec.mount). Przy dysku SSD zmienia sie tylko liczby.
  */
 require_once '/opt/tymos/tymos/config.inc.php';
@@ -56,6 +58,7 @@ while (true) {
     while ($r && $row = $r->fetch_row()) $win[] = [(int)$row[0] - WIN_SEC, (int)$row[0] + WIN_SEC];
 
     $kept = [];   // [ts, path, size] of HD segments that survive this pass
+    $arch = [];   // finished segments inside event windows -> remote archive
     foreach (CAMS as $cam) {
         $files = glob(ROOT . "/hd/$cam/*.ts") ?: [];
         sort($files);
@@ -63,6 +66,7 @@ while (true) {
         for ($i = 0; $i < $n; $i++) {
             $s = seg_ts($files[$i]);
             $e = ($i + 1 < $n) ? seg_ts($files[$i + 1]) : $now;   // the last one is still being written
+            if ($i + 1 < $n) foreach ($win as [$a, $b]) { if ($s < $b && $e > $a) { $arch[] = "$cam " . basename($files[$i]) . ' ' . @filesize($files[$i]); break; } }
             if ($i + 1 >= $n || $e > $now - PRE_SEC) { $kept[] = [$s, $files[$i], @filesize($files[$i])]; continue; }
             $keep = false;
             foreach ($win as [$a, $b]) { if ($s < $b && $e > $a) { $keep = true; break; } }
@@ -70,6 +74,9 @@ while (true) {
             else @unlink($files[$i]);
         }
     }
+
+    @file_put_contents(ROOT . '/archive.list.tmp', implode("\n", $arch) . "\n");
+    @rename(ROOT . '/archive.list.tmp', ROOT . '/archive.list');
 
     // Hard limits: oldest first (the segment being written is always the newest of its camera).
     usort($kept, fn($x, $y) => $x[0] <=> $y[0]);
