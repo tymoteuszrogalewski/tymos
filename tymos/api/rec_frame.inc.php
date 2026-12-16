@@ -9,6 +9,6 @@ header_remove('Pragma');
 header('Cache-Control: private, max-age=3600');
 header('Content-Type: image/jpeg');
 if (!$remote) { $p = REC_ROOT . "/prev/$cam/$name"; header('Content-Length: ' . filesize($p)); readfile($p); exit; }
-$in = @fopen(REC_ARCHIVE_URL . "/prev/$cam/$name", 'rb', false, stream_context_create(['http' => ['timeout' => 10]]));
+$in = @fopen(REC_ARCHIVE_URL . "/prev/$cam/$name", 'rb', false, stream_context_create(['http' => ['timeout' => 6]]));
 if (!$in) { http_response_code(404); exit; }
 fpassthru($in); fclose($in);

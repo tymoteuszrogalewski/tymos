@@ -7,12 +7,25 @@
  *   remote.list                     "kam plik rozmiar": segmenty w archiwum zdalnym (pisze je tam
  *                                   serwer archiwum); te, ktorych nie ma juz w RAM, ida przez rec_file
  *                                   z REC_ARCHIVE_URL (tylko config.inc.php, nie w repo)
+ *   archive.ok                      dotykany przez rec_manager.php, gdy archiwum odpowiada na /ping;
+ *                                   starszy niz REC_ARCH_TTL = archiwum niedostepne (np. brak internetu):
+ *                                   jego segmenty/klatki znikaja z odtwarzania (dziura z plansza), a os
+ *                                   czasu pokazuje je osobno jako "off"
  */
 date_default_timezone_set('Europe/Warsaw');   // names come from ffmpeg -strftime (local time)
 
 const REC_ROOT = '/run/tymosrec';
 const REC_CAMS = ['parking' => 'Parking', 'basen' => 'Basen', 'dzwonek' => 'Dzwonek'];
 const REC_GAP  = 16;   // seconds between segment starts above which the recording has a hole
+const REC_ARCH_TTL = 75;   // archive.ok older than this = remote archive unreachable
+
+/** Remote archive configured AND answering (probe by rec_manager.php every 30 s). */
+function rec_archive_up(): bool {
+    static $up = null;
+    if ($up === null) $up = defined('REC_ARCHIVE_URL') && REC_ARCHIVE_URL
+        && (int)@filemtime(REC_ROOT . '/archive.ok') > time() - REC_ARCH_TTL;
+    return $up;
+}
 
 function rec_ts(string $f): int {
     return preg_match('/(\d{8})-(\d{6})\.\w+$/', $f, $m)
@@ -34,13 +47,25 @@ function rec_remote(): array {
 }
 
 /** HD segments of a camera: [[start, dur, basename, remote], ...], oldest first, local RAM merged
- *  with the remote archive (remote = only in the archive), WITHOUT the local one being written. */
-function rec_segments(string $cam): array {
+ *  with the remote archive (remote = only in the archive), WITHOUT the local one being written.
+ *  Archive unreachable: its segments are left out (a hole) unless $offline — then ONLY those. */
+function rec_segments(string $cam, bool $offline = false): array {
     $files = array_map('basename', glob(REC_ROOT . "/hd/$cam/*.ts") ?: []);
     sort($files);
     $writing = $files ? array_pop($files) : null;
+    if ($offline) {
+        if (rec_archive_up()) return [];
+        $names = array_values(array_diff(array_keys(rec_remote()[$cam] ?? []), $files, [$writing]));
+        sort($names);
+        $out = [];
+        foreach ($names as $i => $n) {   // nominal 10 s each: only drawn, never played
+            $s = rec_ts($n); $d = isset($names[$i + 1]) ? min(10, rec_ts($names[$i + 1]) - $s) : 10;
+            if ($d > 0) $out[] = [$s, $d, $n, true];
+        }
+        return $out;
+    }
     $all = array_fill_keys($files, false);
-    foreach (rec_remote()[$cam] ?? [] as $f => $sz) if (!isset($all[$f]) && $f !== $writing) $all[$f] = true;
+    if (rec_archive_up()) foreach (rec_remote()[$cam] ?? [] as $f => $sz) if (!isset($all[$f]) && $f !== $writing) $all[$f] = true;
     ksort($all);
     $names = array_keys($all);
     if ($writing) $names[] = $writing;   // only as the successor of the last finished one
@@ -59,7 +84,7 @@ function rec_segments(string $cam): array {
  *  sorted by time (s_ small every 10 s, f_ full every 5 min). Local wins over remote. */
 function rec_frames(string $cam): array {
     $out = ['s' => [], 'f' => []];
-    if (defined('REC_ARCHIVE_URL') && REC_ARCHIVE_URL) {
+    if (rec_archive_up()) {
         foreach (@file(REC_ROOT . '/remote_prev.list', FILE_IGNORE_NEW_LINES) ?: [] as $l) {
             if (strncmp($l, "$cam ", strlen($cam) + 1)) continue;
             $n = substr($l, strlen($cam) + 1);

@@ -425,6 +425,7 @@ function tymosCameraInit(cfg) {
                 if (ld) { ld.querySelector('span').textContent = 'Loading...'; ld.style.display = 'flex'; ld.style.opacity = '1'; }
                 refreshPoster();
             }
+            if (window[ID + '_tilesNow']) window[ID + '_tilesNow']();   // fresh thumbnails on wake, not up to 30 s later
             start();
         }
     }
@@ -519,7 +520,12 @@ function tymosCameraInit(cfg) {
             var img = document.createElement('img');
             img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
             img.onload  = function() { t.dataset.off = '0'; paintTiles(); };
-            img.onerror = function() { t.dataset.off = '1'; paintTiles(); };
+            // A failed load right after a kiosk reload (dozens of requests at once) is not "camera
+            // offline": try again once after 3 s before showing the offline glyph (16.12, black tiles).
+            img.onerror = function() {
+                if (!t.dataset.retried) { t.dataset.retried = '1'; setTimeout(function(){ img.src = 'api.php?action=camera_poster&t=1&src=' + s + '&_=' + Date.now(); }, 3000); return; }
+                t.dataset.off = '1'; paintTiles();
+            };
             var glyph = document.createElement('span');
             glyph.style.cssText = 'width:100%;height:100%;display:none;align-items:center;justify-content:center;';
             glyph.innerHTML = SVG_OFFLINE;
@@ -531,15 +537,19 @@ function tymosCameraInit(cfg) {
 
         document.getElementById(ID).parentElement.appendChild(bar);
 
-        function refreshTiles() {
+        function refreshTiles(first) {
             if (!document.getElementById(ID + '_tiles')) { clearInterval(window[ID + '_tileTimer']); return; }
-            if (document.hidden) return;   // wygaszony iPad nie musi ciagnac miniatur
+            // wygaszony iPad nie musi ciagnac miniatur — ale PIERWSZE wczytanie zawsze: po przeladowaniu
+            // kiosku strona bywa chwile "hidden" i kafle zostawaly czarne az do kolejnego cyklu (16.12)
+            if (document.hidden && !first) return;
             var bust = '&_=' + Date.now();
             [].forEach.call(bar.children, function(t) {
+                t.dataset.retried = '';
                 t.firstChild.src = 'api.php?action=camera_poster&t=1&src=' + t.dataset.src + bust;
             });
         }
-        refreshTiles();
+        refreshTiles(true);
+        window[ID + '_tilesNow'] = function() { refreshTiles(); };
         // Tiles get the ~4 kB 192 px WebP thumbnail (snapshot_refresh, &t=1), not the 960 px frame.
         window[ID + '_tileTimer'] = setInterval(refreshTiles, 30000);
         paintTiles();

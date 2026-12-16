@@ -229,7 +229,7 @@ endif; // card_expanded()
 <!-- rozwijana czesc na wlasnym tle (ten sam idiom co .therm-wrap w style.inc.css) — widac, ze to
      osobna sekcja, nie ciag dalszy kafelkow -->
 <?php if (card_expanded()): ?>
-<div id="temps-chart" class="sw-stop" style="margin-top:8px; padding:10px; background:rgba(255,255,255,0.04); border-radius:10px;">
+<div id="temps-chart" class="sw-stop win-flat" style="margin-top:8px; padding:10px; background:rgba(255,255,255,0.04); border-radius:10px;">
   <!-- ZAKLADKI: dawne taby raportow "Bufor" i "Piec" mieszkaja teraz tutaj, pod temperaturami —
        to ten sam temat (cieplo w domu). Kazda zakladka dociaga swoja karte po kliknieciu. -->
   <div id="tc-tabs" style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:10px;">
@@ -317,6 +317,14 @@ endif; // card_expanded()
       ]
   };
   var TC_START = { bufor: 7, split: 0, pellet: 0, compare: 0 };
+
+  // ±24 h buttons rendered inside card_bufor jump the same swipe list (index 7 = today).
+  window.tcBuforGo = function(daysBack) {
+      var idx = TC.bufor.length - 1 - daysBack;
+      window.tcIdx = window.tcIdx || {};
+      window.tcIdx.bufor = idx;
+      tcShow(TC.bufor, idx);
+  };
 
   function tcTab(name) {
       window.tcTab = name;

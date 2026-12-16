@@ -38,13 +38,15 @@ $cur = (float)$cur;
 
 // PRANIE CZEKA NA SUSZARKE (2026-10-11, zona). Po komunikacie „przeloz do suszarki”:
 //   - na kamerze glownej miga ikona (api pralka_alert) — klik = „tego nie suszymy” (api pralka_ack),
-//   - co 10 min, dopoki suszarka (dev17) nie ruszyla, ten sam lektor jeszcze raz — bez limitu.
+//   - co 15 min, dopoki suszarka (dev17) nie ruszyla, ten sam lektor jeszcze raz — bez limitu;
+//     po 1,5 h zamiast niego 'pralka_90min' (moze trzeba dodatkowo wyplukac).
+//     Wariant 'pralka_30min' (wulgarny) usuniety 2026-12-16 na prosbe usera.
 // Koniec czekania: suszarka ruszyla (> 150 W, prog jak SUSZ_ON nizej), klik ikony albo nowe pranie.
 // Helpery: `pralka_do_suszarki` = unix ts konca prania (0 = nic nie czeka),
 //          `pralka_przypomnij`  = unix ts ostatniego komunikatu (0 = bez przypominania).
-$REMIND_MIN = 10;
+$REMIND_MIN = 15;
 // Mocniejsze teksty liczone od konca prania; brak pliku mp3 = zwykly lektor 'pralka'.
-$LVL = [90 => 'pralka_90min', 30 => 'pralka_30min'];
+$LVL = [90 => 'pralka_90min'];
 function setH($n, $v) { global $db; $db->query("INSERT INTO helpers (name, value) VALUES ('{$n}', '{$v}') ON DUPLICATE KEY UPDATE value='{$v}'"); }
 $czeka = (int) val("SELECT value FROM helpers WHERE name='pralka_do_suszarki' LIMIT 1");
 if ($czeka > 0) {

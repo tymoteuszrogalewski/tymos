@@ -56,6 +56,24 @@ svg { display: block; }
         font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
 #time small { font-size: 12px; color: var(--dim); font-weight: 500; margin-left: 8px; }
 #mute { position: absolute; right: 10px; top: 10px; padding: 7px 12px; border-radius: 12px; color: #fff; font-size: 13px; font-weight: 600; display: none; }
+/* gap card: no recording here (hole) or the remote archive is unreachable */
+#gap { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; z-index: 2; pointer-events: none;
+       background: repeating-linear-gradient(135deg, #151515 0 14px, #1b1b1b 14px 28px); }
+#gap.on { display: flex; }
+#gap .card { text-align: center; padding: 18px 24px 16px; border-radius: 18px; max-width: 86%; }
+#gap .ico { width: 54px; height: 54px; margin: 0 auto 10px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            background: rgba(255,255,255,.06); color: #8d8d8d; }
+#gap.off .ico { background: rgba(149,117,205,.16); color: #b39ddb; }
+#gap .t1 { font-size: 17px; font-weight: 700; color: #e9e9e9; }
+#gap .t2 { margin-top: 5px; font-size: 14px; font-weight: 600; color: #bdbdbd; font-variant-numeric: tabular-nums; }
+#gap .t3 { margin-top: 7px; font-size: 13px; color: var(--dim); line-height: 1.35; }
+#gap .bar { height: 3px; margin: 12px auto 0; width: 120px; border-radius: 2px; background: rgba(255,255,255,.1); overflow: hidden; display: none; }
+#gap .bar i { display: block; height: 100%; width: 100%; background: var(--accent); transform-origin: 0 50%; }
+#gap.hop .bar { display: block; }
+#gap.hop .bar i { animation: gapbar var(--hop, 3s) linear forwards; }
+@keyframes gapbar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+#archOff { display: none !important; color: #d1c4e9; }
+#archOff.on { display: inline-flex !important; }
 /* controls */
 #ctl { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
 #sel { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
@@ -69,8 +87,8 @@ svg { display: block; }
 #sel { display: none; }
 #selInfo { font-size: 15px; font-weight: 600; color: var(--sel); font-variant-numeric: tabular-nums; }
 #bGo { background: var(--accent); color: #fff; }
-#bAll.save { background: var(--accent); color: #fff; }
-#bAll:disabled { opacity: .6; }
+#bAll.save, #bGo.save { background: #2ecc71; color: #fff; }
+#bAll:disabled, #bGo:disabled { opacity: .6; }
 @media (max-width: 420px) { #bAllT { display: none; } #bAll { padding: 0 11px; } #bGo { padding: 0 12px; } }
 /* timeline */
 #tl { position: relative; height: 104px; background: var(--card); border-radius: var(--r); flex: none; }
@@ -91,8 +109,12 @@ svg { display: block; }
       <video id="vidB" playsinline webkit-playsinline preload="auto" style="visibility:hidden"></video>
       <img id="img" alt="" style="display:none">
     </div>
+    <div id="gap"><div class="card glass">
+      <div class="ico"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 10.2 21 7v10l-3.3-1.9M14 17H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1M10 7h4a2 2 0 0 1 2 2v3"/><path d="M3 3l18 18"/></svg></div>
+      <div class="t1"></div><div class="t2"></div><div class="t3"></div><div class="bar"><i></i></div>
+    </div></div>
     <div id="msg"></div>
-    <div id="hud"><span id="badge" class="glass"></span><span id="liveTag" class="glass">NA ŻYWO</span></div>
+    <div id="hud"><span id="badge" class="glass"></span><span id="liveTag" class="glass">NA ŻYWO</span><span id="archOff" class="glass"><i style="background:#9575cd"></i>Archiwum offline</span></div>
     <div id="time" class="glass"></div>
     <button id="mute" class="glass">Włącz dźwięk</button>
     <button id="zoomOut" class="glass"></button>
@@ -112,7 +134,7 @@ svg { display: block; }
     <button class="pill l" id="bCancel">Anuluj</button>
     <span id="selInfo"></span>
     <div class="r" style="display:flex; gap:8px; align-items:center">
-      <button class="pill" id="bGo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Pobierz</button>
+      <button class="pill" id="bGo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span id="bGoT">Pobierz</span></button>
       <button class="pill" id="bAll" title="Pobierz ten sam zakres ze wszystkich kamer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="2.5" y="8" width="13" height="10" rx="2"/><path d="M6 5h11a2 2 0 0 1 2 2v8M9.5 2h11a2 2 0 0 1 2 2v8"/></svg><span id="bAllT">Wszystkie</span></button>
     </div>
   </div>
@@ -167,6 +189,7 @@ function glyphOf(ev) {
 function isRemote(t) { var r = idx && idx.cams[CAM] && idx.cams[CAM].remote || []; for (var i = 0; i < r.length; i++) if (t >= r[i][0] && t < r[i][1]) return true; return false; }
 var badgeK = null;
 function setBadge(k) {
+    if (k) hideGap();
     if (k === 'hd' && isRemote(pos)) k = 'arch';
     if (k === badgeK) return; badgeK = k;
     badge.style.display = k ? '' : 'none';
@@ -190,7 +213,7 @@ function now() { return Date.now() / 1000; }
 // ---- data ----
 function loadIndex(cb) {
     fetch('api.php?action=rec_index&_=' + Date.now()).then(function(r){ return r.json(); }).then(function(d){
-        idx = d; draw(); if (cb) cb();
+        idx = d; draw(); document.getElementById('archOff').classList.toggle('on', d.archive === false); if (cb) cb();
     }).catch(function(){});
 }
 function blockAt(cam, t) {
@@ -199,18 +222,65 @@ function blockAt(cam, t) {
     return null;
 }
 
+// ---- gap card ----
+function hm(t) { return parts(t).h; }
+function dur(s) { s = Math.round(s); return s < 60 ? s + ' s' : s < 3600 ? Math.floor(s / 60) + ' min' + (s % 60 ? ' ' + s % 60 + ' s' : '')
+                                         : Math.floor(s / 3600) + ' h' + (Math.floor(s % 3600 / 60) ? ' ' + Math.floor(s % 3600 / 60) + ' min' : ''); }
+function inR(list, t) { for (var i = 0; i < (list || []).length; i++) if (t >= list[i][0] && t < list[i][1]) return list[i]; return null; }
+function holeAt(t) {   // [from, to|null]: nothing of this camera (HD, preview, archive) around t
+    var c = idx.cams[CAM], a = 0, b = null;
+    [c.blocks, c.prev, c.off || []].forEach(function(l){ l.forEach(function(r){ if (r[1] <= t && r[1] > a) a = r[1]; if (r[0] > t && (b === null || r[0] < b)) b = r[0]; }); });
+    return [a, b];
+}
+function showGap(kind, a, b, t3, hopSec) {
+    var gapEl = document.getElementById('gap');
+    vid.style.visibility = 'hidden'; img.style.display = 'none'; msg.textContent = ''; setBadge('');
+    gapEl.className = 'on' + (kind === 'off' ? ' off' : '') + (hopSec ? ' hop' : '');
+    gapEl.querySelector('.t1').textContent = kind === 'off' ? 'Archiwum chwilowo niedostępne' : kind === 'err' ? 'Nie udało się wczytać nagrania' : kind === 'hd' ? 'Brak nagrania HD' : 'Brak nagrania';
+    var end = b === null || b > now() ? null : b;
+    gapEl.querySelector('.t2').textContent = !a ? (end ? 'do ' + hm(end) : '') : hm(a) + ' – ' + (end ? hm(end) + '  ·  ' + dur(end - a) : 'teraz');
+    gapEl.querySelector('.t3').textContent = t3 || '';
+    if (hopSec) { var i = gapEl.querySelector('.bar i'), n = i.cloneNode(); gapEl.style.setProperty('--hop', hopSec + 's'); i.parentNode.replaceChild(n, i); }
+}
+function hideGap() { var g = document.getElementById('gap'); if (g && g.className) g.className = ''; }
+
+// Playback reached the end of an HD block and more HD follows soon after (a hole in an event window,
+// e.g. segments the archive could not fetch while the internet was down): card for a moment, then on.
+var HOP_MAX = 900, HOP_SEC = 3, hopT = null;
+function hop(end) {
+    if (live || sel || !idx) return;
+    var nx = null; idx.cams[CAM].blocks.forEach(function(b){ if (b[0] >= end - 1 && b[0] - end <= HOP_MAX && (!nx || b[0] < nx[0])) nx = b; });
+    if (!nx) return;
+    // Only a real hole: HD missing inside an event window (+-120 s), or nothing at all (no preview
+    // either). The normal end of an event window followed by preview-only time just stops, as before.
+    var c = idx.cams[CAM], inWin = idx.events.some(function(ev){ return end > ev.ts - 120 && end < ev.ts + 110; });
+    var prevThere = c.prev.some(function(r){ return end + 5 >= r[0] && end + 5 < r[1]; });
+    if (!inWin && prevThere) return;
+    var off = inR(c.off, end + 1);
+    showGap(off ? 'off' : prevThere ? 'hd' : 'hole', end, nx[0], 'Dalej od ' + hm(nx[0]), HOP_SEC);
+    clearTimeout(hopT);
+    hopT = setTimeout(function(){ hopT = null; if (!dragging && !sel && playing) { pos = nx[0]; commit(true); } }, HOP_SEC * 1000);
+}
+
 // ---- what is on screen for `pos` ----
 function showPreview() {
     var c = idx && idx.cams[CAM]; if (!c) return;
     // prev = ranges of preview frames (RAM + remote archive); the server picks the nearest frame.
     var has = c.prev.some(function(r){ return pos >= r[0] - 12 && pos < r[1] + 2; });
     vid.style.visibility = 'hidden';
-    if (!has) { img.style.display = 'none'; msg.textContent = 'Brak nagrania w tym miejscu'; setBadge(''); return; }
+    if (!has) {
+        var off = inR(c.off, pos), h = holeAt(pos);
+        if (off) showGap('off', off[0], off[1], 'Nagranie jest na serwerze archiwum — wróci, gdy będzie połączenie.');
+        else if (pos > now() - 20 && !h[1]) showGap('hole', h[0], null, 'Kamera nie nagrywa');
+        else showGap('hole', h[0], h[1], idx.archive === false ? 'Brak połączenia z archiwum' : '');
+        return;
+    }
     var src = 'api.php?action=rec_frame&cam=' + CAM + '&t=' + Math.round(pos / 5) * 5;
     if (img.getAttribute('src') !== src) img.src = src;
     img.style.display = ''; msg.textContent = ''; setBadge('prev');
 }
 function commit(autoplay, seamless) {   // finger released / button: make the video show `pos`
+    if (hopT) { clearTimeout(hopT); hopT = null; }
     var bk = idx && blockAt(CAM, pos);
     if (!bk) { vid.pause(); playing = false; showPreview(); updBtns(); return; }
     setBadge('hd'); msg.textContent = '';
@@ -268,7 +338,16 @@ function commit(autoplay, seamless) {   // finger released / button: make the vi
     });
     setSrc(back, 'api.php?action=rec_m3u8&cam=' + CAM + '&b=' + bk.b + '&_=' + Date.now());
 }
-var pendingBlock = null;
+var pendingBlock = null, lastErr = 0;
+function vidErr(v) {
+    if (v !== vid || !v.getAttribute('src') && !hlsOf[vids.indexOf(v)]) return;
+    v.pause(); playing = false; loaded = null; updBtns();
+    var again = Date.now() - lastErr < 30000; lastErr = Date.now();
+    loadIndex(function(){
+        if (again || blockAt(CAM, pos)) { showGap('err', 0, null, idx.archive === false ? 'Archiwum jest teraz nieosiągalne.' : 'Spróbuj ponownie za chwilę.'); }
+        else commit(false);
+    });
+}
 var NATIVE = !!vids[0].canPlayType('application/vnd.apple.mpegurl'), hlsOf = [null, null];
 function setSrc(v, url) {
     if (NATIVE || !window.Hls || !Hls.isSupported()) { v.src = url; v.load(); return; }
@@ -276,8 +355,9 @@ function setSrc(v, url) {
     if (hlsOf[i]) hlsOf[i].destroy();
     hlsOf[i] = new Hls({ enableWorker: true, maxBufferLength: 20 });
     hlsOf[i].loadSource(url); hlsOf[i].attachMedia(v);
+    hlsOf[i].on(Hls.Events.ERROR, function(ev, d){ if (d && d.fatal) vidErr(v); });
 }
-function show() { vid.style.visibility = 'visible'; img.style.display = 'none'; }
+function show() { vid.style.visibility = 'visible'; img.style.display = 'none'; hideGap(); }
 function seekVideo(t) { try { if (vid.fastSeek && dragging) vid.fastSeek(t); else vid.currentTime = t; } catch (e) {} }
 function play() {
     var p = vid.play(); playing = true; updBtns();
@@ -288,14 +368,14 @@ document.getElementById('mute').onclick = function() { vids.forEach(function(v){
 // Near the end of the block (live view): fetch the newer fragments ~1.5 s BEFORE the end and hand
 // over to the hidden <video> seamlessly; 'ended' is the fallback (paused tab, slow network).
 var extending = false;
-function extend(v) {
+function extend(v, ended) {
     if (v !== vid || extending || !loaded || dragging) return;
     extending = true;
     var end = loaded.b + (vid.duration || (loaded.e - loaded.b));   // where the old video stops
     loadIndex(function(){
         extending = false;
         var bk = blockAt(CAM, end - 0.5);
-        if (!bk || (loaded && bk.b === loaded.b && bk.e <= loaded.e)) return;   // nothing newer yet
+        if (!bk || (loaded && bk.b === loaded.b && bk.e <= loaded.e)) { if (ended && v === vid) hop(end); return; }   // nothing newer yet
         pos = end; commit(true, true);   // new video starts exactly where the old one ends
     });
 }
@@ -307,7 +387,10 @@ vids.forEach(function(v){
 });
 vids.forEach(function(v){
     v.addEventListener('timeupdate', function(){ if (v === vid && playing && v.duration && v.duration - v.currentTime < 1.5) extend(v); });
-    v.addEventListener('ended', function(){ if (v === vid) { extending = false; extend(v); } });
+    v.addEventListener('ended', function(){ if (v === vid) { extending = false; extend(v, true); } });
+    // A segment that cannot be loaded (archive gone mid-play): re-read the index once — it then
+    // leaves the unreachable part out and the gap card explains it; a second error = card at once.
+    v.addEventListener('error', function(){ vidErr(v); });
 });
 
 // ---- timeline drawing ----
@@ -329,6 +412,15 @@ function draw() {
         var c = idx.cams[CAM];
         ctx.fillStyle = '#454545';   // preview only
         c.prev.forEach(function(r){ if (r[1] > t0 && r[0] < t1) { rr(t2x(r[0]), LANE_Y + 5, Math.max(3, t2x(r[1]) - t2x(r[0])), LANE_H - 10, 4); ctx.fill(); } });
+        (c.off || []).forEach(function(r){   // in the archive, unreachable now: violet hatching
+            if (r[1] <= t0 || r[0] >= t1) return;
+            var x0 = t2x(r[0]), w = Math.max(3, t2x(r[1]) - x0);
+            ctx.save(); rr(x0, LANE_Y + 3, w, LANE_H - 6, 6); ctx.clip();
+            ctx.fillStyle = 'rgba(149,117,205,.18)'; ctx.fillRect(x0, LANE_Y, w, LANE_H);
+            ctx.strokeStyle = 'rgba(149,117,205,.55)'; ctx.lineWidth = 2;
+            for (var hx = x0 - LANE_H; hx < x0 + w; hx += 7) { ctx.beginPath(); ctx.moveTo(hx, LANE_Y + LANE_H); ctx.lineTo(hx + LANE_H, LANE_Y); ctx.stroke(); }
+            ctx.restore();
+        });
         var gr = ctx.createLinearGradient(0, LANE_Y, 0, LANE_Y + LANE_H); gr.addColorStop(0, '#29b6f6'); gr.addColorStop(1, '#0288d1');
         ctx.fillStyle = gr;          // HD of this camera
         c.blocks.forEach(function(b){ if (b[1] > t0 && b[0] < t1) { rr(t2x(b[0]), LANE_Y, Math.max(4, t2x(b[1]) - t2x(b[0])), LANE_H, LANE_H / 2); ctx.fill(); } });
@@ -608,7 +700,7 @@ document.getElementById('bExp').onclick = function(){
     document.getElementById('ctl').style.display = 'none'; document.getElementById('sel').style.display = 'grid';
     if (span > 300) span = 120;
 };
-function closeSel() { allReset(); sel = null; document.getElementById('ctl').style.display = ''; document.getElementById('sel').style.display = 'none'; }
+function closeSel() { allReset(); goReset(); sel = null; document.getElementById('ctl').style.display = ''; document.getElementById('sel').style.display = 'none'; }
 document.getElementById('bCancel').onclick = closeSel;
 // Something to download in [a, b]: HD, or preview frames (the server then makes a video of them).
 // Without this check an empty range would open the server's 404 page.
@@ -616,51 +708,53 @@ function hasHd(cam, a, b) { var c = idx && idx.cams[cam]; return !!(c && (c.bloc
                                                                       || c.prev.some(function(r){ return r[1] > a && r[0] < b; }))); }
 var noteT = null;
 function note(t) { msg.textContent = t; clearTimeout(noteT); noteT = setTimeout(function(){ if (msg.textContent === t) msg.textContent = ''; }, 3500); }
-document.getElementById('bGo').onclick = function(){
-    if (!hasHd(CAM, sel.a, sel.b)) { note('Brak nagrania w tym zakresie'); return; }
-    var a = document.createElement('a');
-    a.href = 'api.php?action=rec_export&cam=' + CAM + '&from=' + Math.floor(sel.a) + '&to=' + Math.ceil(sel.b);
-    a.download = ''; document.body.appendChild(a); a.click(); a.remove(); closeSel();
-};
-// The same range from EVERY camera, as separate MP4 files. iPhone/iPad/Safari: one share sheet with
-// all files ("Save N videos" / Files). Safari wants a fresh tap for that after the downloads, so the
-// button turns into "Zapisz N". Other browsers: N ordinary downloads one after another.
-var allFiles = null, bAll = document.getElementById('bAll'), bAllT = document.getElementById('bAllT');
-function allReset() { allFiles = null; bAll.disabled = false; bAll.classList.remove('save'); bAllT.textContent = 'Wszystkie'; bAllT.style.display = ''; }
-function allSave() {
-    var files = allFiles;
-    if (navigator.canShare && navigator.canShare({ files: files })) {
-        navigator.share({ files: files }).then(closeSel, function(e){
-            if (e && e.name === 'NotAllowedError') { bAll.disabled = false; bAll.classList.add('save'); bAllT.textContent = 'Zapisz ' + files.length; bAllT.style.display = 'inline'; }
-            else if (!e || e.name !== 'AbortError') closeSel(); else { bAll.disabled = false; bAll.classList.add('save'); bAllT.textContent = 'Zapisz ' + files.length; bAllT.style.display = 'inline'; }
-        });
-        return;
+// Download = fetch the MP4(s) here, then the system share sheet ("Save video" / Files) on iPhone/iPad
+// and ordinary blob downloads elsewhere. NEVER navigate to the file: in the home-screen web app iOS
+// would open it in the app's own window, with no way back to TymOS (16.12).
+// Safari wants a fresh tap for the share sheet after the downloads, so the button may turn into "Zapisz".
+// "Pobierz" = this camera; "Wszystkie" = the same range from every camera, as separate files.
+function mkExport(btn, tEl, label, camsOf) {
+    var files = null;
+    function reset() { files = null; btn.disabled = false; btn.classList.remove('save'); tEl.textContent = label; tEl.style.display = ''; }
+    function askTap() { btn.disabled = false; btn.classList.add('save'); tEl.textContent = 'Zapisz' + (files.length > 1 ? ' ' + files.length : ''); tEl.style.display = 'inline'; }
+    function save() {
+        if (navigator.canShare && navigator.canShare({ files: files })) {
+            navigator.share({ files: files }).then(closeSel, function(e){
+                if (e && (e.name === 'NotAllowedError' || e.name === 'AbortError')) askTap(); else closeSel();
+            });
+            return;
+        }
+        files.forEach(function(f, i){ setTimeout(function(){
+            var u = URL.createObjectURL(f), a = document.createElement('a');
+            a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(function(){ URL.revokeObjectURL(u); }, 60000);
+        }, i * 700); });
+        setTimeout(closeSel, files.length * 700);
     }
-    files.forEach(function(f, i){ setTimeout(function(){
-        var u = URL.createObjectURL(f), a = document.createElement('a');
-        a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(function(){ URL.revokeObjectURL(u); }, 60000);
-    }, i * 700); });
-    setTimeout(closeSel, files.length * 700);
+    btn.onclick = function(){
+        if (files) { btn.disabled = true; save(); return; }
+        var from = Math.floor(sel.a), to = Math.ceil(sel.b);
+        var cams = camsOf().filter(function(c){ return hasHd(c, sel.a, sel.b); });
+        if (!cams.length) { note('Brak nagrania w tym zakresie'); return; }
+        btn.disabled = true; tEl.style.display = 'inline'; tEl.textContent = '…';
+        var err = '';
+        Promise.all(cams.map(function(c){
+            return fetch('api.php?action=rec_export&cam=' + c + '&from=' + from + '&to=' + to).then(function(r){
+                if (!r.ok) return r.json().then(function(j){ err = j && j.error || ''; return null; }, function(){ return null; });
+                var m = /filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') || '');
+                return r.blob().then(function(b){ return new File([b], m ? m[1] : 'TymOS-' + c + '.mp4', { type: 'video/mp4' }); });
+            }, function(){ err = 'brak połączenia z TymOS'; return null; });
+        })).then(function(list){
+            files = list.filter(Boolean);
+            if (!files.length) { reset(); note(err ? 'Nie udało się: ' + err : 'Brak nagrania w tym zakresie'); return; }
+            save();
+        });
+    };
+    return reset;
 }
-bAll.onclick = function(){
-    if (allFiles) { bAll.disabled = true; allSave(); return; }
-    var from = Math.floor(sel.a), to = Math.ceil(sel.b);
-    var cams = CAMS.filter(function(c){ return hasHd(c, sel.a, sel.b); });
-    if (!cams.length) { note('Brak nagrania w tym zakresie'); return; }
-    bAll.disabled = true; bAllT.style.display = 'inline'; bAllT.textContent = '…';
-    Promise.all(cams.map(function(c){
-        return fetch('api.php?action=rec_export&cam=' + c + '&from=' + from + '&to=' + to).then(function(r){
-            if (!r.ok) return null;
-            var m = /filename="([^"]+)"/.exec(r.headers.get('Content-Disposition') || '');
-            return r.blob().then(function(b){ return new File([b], m ? m[1] : 'TymOS-' + c + '.mp4', { type: 'video/mp4' }); });
-        }, function(){ return null; });
-    })).then(function(list){
-        allFiles = list.filter(Boolean);
-        if (!allFiles.length) { allReset(); note('Brak nagrań HD w tym zakresie'); return; }
-        allSave();
-    });
-};
+var bAll = document.getElementById('bAll');
+var goReset = mkExport(document.getElementById('bGo'), document.getElementById('bGoT'), 'Pobierz', function(){ return [CAM]; });
+var allReset = mkExport(bAll, document.getElementById('bAllT'), 'Wszystkie', function(){ return CAMS; });
 
 // iOS blocks autoplay WITH sound outside a touch: start muted (autoplay allowed), and the first touch
 // or click anywhere turns the sound on (that touch is the user gesture iOS requires).

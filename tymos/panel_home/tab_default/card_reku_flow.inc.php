@@ -243,22 +243,43 @@
      zakladki TEGO okna — osobna ikona raportow przy termostatach zniknela. Tresc to rozwiniecie karty
      `temps` (expand=1), dociagane raz do #rkf-heat; jej wlasny pasek #tc-tabs jest schowany, a nasze
      przyciski klikaja w jego przyciski, wiec cala logika zakladek/swipe zostaje w card_temps. -->
-<style>#rkf-heat #tc-tabs{display:none !important}</style>
+<style>#rkf-heat #tc-tabs{display:none !important}
+/* 2026-12-16 (user): Dzien/Miesiac/Rok to okresy JEDNEGO raportu (Rekuperator), wiec sa jego podzakladkami
+   pod glownym paskiem, a nie rownorzednymi zakladkami obok Bufora itd. */
+#rkf-per{display:flex;gap:2px;justify-content:center;margin:-2px auto 10px;padding:2px;background:#202020;border-radius:8px;width:max-content}
+.rkf-pbtn{background:none;border:none;border-radius:6px;color:#8a8a8a;cursor:pointer;padding:3px 12px;font-size:11px;-webkit-tap-highlight-color:transparent}
+.rkf-pbtn.on{background:#2f2f2f;color:#cfe3ff}
+/* ±period navigation, same look as the ±24 h row of card_bufor */
+#rkf-nav{display:flex;gap:6px;justify-content:center;align-items:center;margin:-4px 0 8px}
+.rkf-nb{background:#2a2a2a;border:none;border-radius:6px;color:#cfe3ff;cursor:pointer;padding:4px 12px;font-size:12px;-webkit-tap-highlight-color:transparent}
+.rkf-nb:disabled{opacity:.3;cursor:default}
+.rkf-nb.off{visibility:hidden}
+#rkf-nl{min-width:120px;text-align:center;font-size:12px;color:#aaa}</style>
 <div id="rkf-charts" style="display:none">
   <div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:10px;">
-    <button class="rkf-vbtn on" data-view="daily">Dzień</button>
-    <button class="rkf-vbtn" data-view="monthly">Miesiąc</button>
-    <button class="rkf-vbtn" data-view="yearly">Rok</button>
+    <button class="rkf-vbtn on" data-view="reku">Rekuperator</button>
     <button class="rkf-vbtn" data-tc="bufor">Bufor</button>
-    <button class="rkf-vbtn" data-tc="temp">Temperatury</button>
+    <button class="rkf-vbtn" data-view="co">C.O.</button>
     <button class="rkf-vbtn" data-tc="split">Rozbicie</button>
     <button class="rkf-vbtn" data-tc="pellet">Pellet</button>
     <button class="rkf-vbtn" data-tc="compare">Prąd vs Pellet</button>
+  </div>
+  <div id="rkf-per">
+      <button class="rkf-pbtn on" data-per="daily">Dzień</button>
+      <button class="rkf-pbtn" data-per="weekly">Tydzień</button>
+      <button class="rkf-pbtn" data-per="monthly">Miesiąc</button>
+      <button class="rkf-pbtn" data-per="yearly">Rok</button>
+  </div>
+  <div id="rkf-nav">
+      <button class="rkf-nb" id="rkf-prev">−24 h</button>
+      <span id="rkf-nl"></span>
+      <button class="rkf-nb" id="rkf-next">+24 h</button>
   </div>
   <div id="rkf-reku">
     <div id="card_rkf_temps"><div style="text-align:center;color:#666;font-size:12px;padding:20px 0;">…</div></div>
     <div id="card_rkf_fans" style="margin-top:10px;"></div>
   </div>
+  <div id="rkf-co" style="display:none"><div id="card_rkf_co"></div></div>
   <div id="rkf-heat" style="display:none"></div>
 </div>
 
@@ -270,22 +291,73 @@
   var box = document.getElementById('rkf-charts');
   var tog = document.getElementById('rkf-toggle');
   if (box && tog) {
-      var view = window.rkfView || 'daily';   // daily/monthly/yearly = reku, reszta = zakladka ciepla
-      var HEAT = {bufor: 1, temp: 1, split: 1, pellet: 1, compare: 1};
+      var view = window.rkfView || 'reku';    // reku = wykresy rekuperatora, reszta = zakladka ciepla
+      var per = window.rkfPer || 'daily';     // okres wykresow reku: daily/monthly/yearly
+      if (view === 'daily' || view === 'monthly' || view === 'yearly') { per = view; view = 'reku'; }   // stara wartosc
+      var HEAT = {bufor: 1, split: 1, pellet: 1, compare: 1};
+      if (view === 'temp') view = 'co';   // stara zakladka Temperatury
 
       function paint() {
           $('.rkf-vbtn').each(function(){ $(this).toggleClass('on', ($(this).data('view') || $(this).data('tc')) === view); });
+          $('.rkf-pbtn').each(function(){ $(this).toggleClass('on', $(this).data('per') === per); });
       }
+      // 2026-12-16 (user): Dzien ±24 h (7 dni), Tydzien ±7 dni, Miesiac ±1 mc; limits as in reku_period()
+      // (inc/reku_period.inc.php). Position per period, kept for the session; Rok has no navigation.
+      var back = window.rkfBack = window.rkfBack || {};
+      var NAV = { daily:   { max: 7,  step: '24 h' },
+                  weekly:  { max: 8,  step: '7 dni' },
+                  monthly: { max: 12, step: '1 mc' } };
+      var MOL = ['styczeń','luty','marzec','kwiecień','maj','czerwiec','lipiec','sierpień','wrzesień','październik','listopad','grudzień'];
+      function dm(d) { return ('0' + d.getDate()).slice(-2) + '.' + ('0' + (d.getMonth() + 1)).slice(-2); }
+      function navLabel(p, b) {
+          var d = new Date();
+          if (p === 'daily') {
+              if (!b) return 'Dziś';
+              d.setDate(d.getDate() - b);
+              return (b === 1 ? 'Wczoraj' : b === 2 ? 'Przedwczoraj' : b + ' dni temu') + ' · ' + dm(d);
+          }
+          if (p === 'weekly') {
+              if (!b) return 'ostatnie 7 dni';
+              var e = new Date(d.getTime() - b * 7 * 86400000), s = new Date(e.getTime() - 7 * 86400000);
+              return dm(s) + ' – ' + dm(e);
+          }
+          if (p === 'monthly') { d.setDate(1); d.setMonth(d.getMonth() - b); return MOL[d.getMonth()] + ' ' + d.getFullYear(); }
+          return 'ostatnie 12 miesięcy';
+      }
+      function navPaint() {
+          var nv = NAV[per], b = back[per] || 0;
+          $('#rkf-prev, #rkf-next').toggleClass('off', !nv);
+          if (nv) {
+              $('#rkf-prev').text('−' + nv.step).prop('disabled', b >= nv.max);
+              $('#rkf-next').text('+' + nv.step).prop('disabled', b <= 0);
+          }
+          $('#rkf-nl').text(navLabel(per, b));
+      }
+      $('#rkf-prev, #rkf-next').on('click', function(e) {
+          e.stopPropagation();
+          var nv = NAV[per]; if (!nv) return;
+          var b = (back[per] || 0) + (this.id === 'rkf-prev' ? 1 : -1);
+          back[per] = Math.max(0, Math.min(nv.max, b));
+          pull();
+      });
       function pull() {
           if (HEAT[view]) { heat(view); return; }
-          $('#rkf-heat').hide(); $('#rkf-reku').show();
+          $('#rkf-heat').hide(); $('#rkf-per, #rkf-nav').show();
+          navPaint();
+          var b = back[per] || 0;
+          if (view === 'co') {   // C.O.: grzanie + chlodzenie, te same okresy co rekuperator
+              $('#rkf-reku').hide(); $('#rkf-co').show();
+              loadCard('home', 'default', 'co', 0, null, 'rkf_co', { view: per, back: b });
+              return;
+          }
+          $('#rkf-co').hide(); $('#rkf-reku').show();
           // refresh 0 — wykresy dobowe nie musza sie odswiezac same; diagram wyzej ma wlasny poll 10 s
-          loadCard('home', 'default', 'temps_esp',  0, null, 'rkf_temps', { view: view });
-          loadCard('home', 'default', 'reku_fans',  0, null, 'rkf_fans',  { view: view });
+          loadCard('home', 'default', 'temps_esp',  0, null, 'rkf_temps', { view: per, back: b });
+          loadCard('home', 'default', 'reku_fans',  0, null, 'rkf_fans',  { view: per, back: b });
       }
       function heat(tc) {
           var $h = $('#rkf-heat');
-          $('#rkf-reku').hide(); $h.show();
+          $('#rkf-reku, #rkf-co, #rkf-per, #rkf-nav').hide(); $h.show();
           var go = function(){ $h.find('#tc-tabs .tc-vbtn[data-tc="' + tc + '"]').trigger('click'); };
           cardLoadInto($h, 'temps', '&expand=1', go);
       }
@@ -297,6 +369,11 @@
       $('.rkf-vbtn').on('click', function(e) {
           e.stopPropagation();
           view = window.rkfView = ($(this).data('view') || $(this).data('tc'));
+          paint(); pull();
+      });
+      $('.rkf-pbtn').on('click', function(e) {
+          e.stopPropagation();
+          per = window.rkfPer = $(this).data('per');
           paint(); pull();
       });
   }

@@ -11,6 +11,10 @@
  *    Male klatki (s_) robi utils/rec_camera.sh, pelne co FULL_SEC (f_) — ten skrypt z go2rtc.
  *  - archive.list: gotowe segmenty z okien zdarzen ("kam plik rozmiar") — z tej listy zdalny serwer
  *    archiwum (poza repo) sciaga je do siebie co ~20 s; po wypadnieciu z RAM historia bierze je stamtad.
+ *    Pi niczego nie wysyla samo: gdy nie ma polaczenia, nic sie nie kolejkuje — limity RAM dzialaja jak
+ *    zawsze, a czego archiwum nie zdazy sciagnac, przepada (dziura w nagraniu).
+ *  - archive.ok: dotykany co PING_SEC, gdy archiwum odpowiada na /ping (timeout 3 s). Strona historii
+ *    po nim poznaje, ze archiwum jest nieosiagalne, i nie probuje go (plansza zamiast zawieszenia).
  * Limity dobrane pod tmpfs 800 MB (run-tymosrec.mount). Przy dysku SSD zmienia sie tylko liczby.
  */
 require_once '/opt/tymos/tymos/config.inc.php';
@@ -26,6 +30,7 @@ const HD_CAP   = 600 * 1024 * 1024;
 const PREV_CAP = 150 * 1024 * 1024;
 const TICK     = 5;
 const FULL_SEC = 300;   // full-resolution preview frame every 5 min (go2rtc /api/frame.jpeg)
+const PING_SEC = 30;
 const G2R_SRC  = ['parking' => 'parking_hd', 'basen' => 'basen_hd', 'dzwonek' => 'doorbell_hd'];
 
 function seg_ts(string $f): int {   // .../20261214-193554.ts (or s_/f_ prefix) -> epoch
@@ -35,9 +40,15 @@ function seg_ts(string $f): int {   // .../20261214-193554.ts (or s_/f_ prefix) 
 }
 
 $db = null;
-$lastFull = 0;
+$lastFull = 0; $lastPing = 0;
 while (true) {
     $now = time();
+    if (defined('REC_ARCHIVE_URL') && REC_ARCHIVE_URL && $now - $lastPing >= PING_SEC) {
+        $lastPing = $now;
+        $pong = @file_get_contents(REC_ARCHIVE_URL . '/ping', false, stream_context_create(['http' => ['timeout' => 3]]));
+        if ($pong === 'ok') @touch(ROOT . '/archive.ok');
+        $now = time();
+    }
     if ($now - $lastFull >= FULL_SEC) {
         $lastFull = $now;
         $ctx = stream_context_create(['http' => ['timeout' => 8]]);

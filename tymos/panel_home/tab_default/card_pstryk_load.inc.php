@@ -20,7 +20,7 @@
 .pl-vbtn:disabled{opacity:.35;cursor:default}
 </style>
 <!-- to samo tlo co rozwiniecie w card_temps (#temps-chart) — rozwiniecie ma sie odcinac od karty -->
-<div class="sw-stop" style="padding:10px; background:rgba(255,255,255,0.04); border-radius:10px;">
+<div class="sw-stop win-flat" style="padding:10px; background:rgba(255,255,255,0.04); border-radius:10px;">
   <!-- ZAKLADKI: dawny panel raportow Pstryka mieszka teraz tutaj. Kazda zakladka dociaga swoja karte
        dopiero po kliknieciu — zwiniete rozwiniecie nie generuje ani jednego PNG-a na Pi. -->
   <div id="pl-tabs" style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-bottom:10px;">

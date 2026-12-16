@@ -112,6 +112,9 @@ body.subm-on #divSubMenu {
   -webkit-tap-highlight-color:transparent; touch-action:manipulation;
 }
 .win-x:active { background:rgba(255,255,255,0.18); }
+/* 2026-12-16 (user): an expanded section shown in a popup is flat - the window is already the panel,
+   a grey box inside it (meant to set it apart from tiles in the column) only adds a frame */
+.win .win-flat { background:none !important; padding:0 !important; margin-top:0 !important; }
 
 /* ---- SECTIONS / CARDS ---- */
 .tymos-section {

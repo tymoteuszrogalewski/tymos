@@ -1,5 +1,5 @@
 <?php
-require_once __DIR__ . '/../../inc/chart.inc.php';
+require_once __DIR__ . '/../../inc/svgchart.inc.php';
 
 $daysBack = max(0, min(7, (int)($_GET['days_back'] ?? 0)));
 $isToday  = ($daysBack === 0);
@@ -158,64 +158,75 @@ $price_vals = array_filter($price, fn($v) => $v !== null);
 $y1_min = count($price_vals) ? round(min(min($price_vals), $prog_grzalki) - 0.15, 2) : 0.0;
 $y1_max = count($price_vals) ? max($price_vals) : 2.0;
 
+
+// 2026-12-16 (user): zamiast jednego wykresu z 17 pozycjami legendy — trzy male, czytelne bez legendy
+// (inc/svgchart.inc.php): temperatury bufora z paskami grzalek, cena z paskami decyzji, odbiory ciepla.
+$N = count($cats);
+$WD = ['nd', 'pn', 'wt', 'śr', 'cz', 'pt', 'sb'];
+$lab = []; $vg = []; $tk = [];
+for ($i = 0; $i < $N; $i++) {
+    $t = $startTs + $i * 300;   // 5-min slots from $startTs (DST day: off by an hour at most)
+    $h = (int)date('G', $t); $m = (int)date('i', $t);
+    if ($m !== 0) { $lab[$i] = ''; continue; }
+    if ($h === 0 && $i) $vg[] = $i;
+    $tk[] = $i;   // every full hour: a small tick (labels are every 4 h)
+    $lab[$i] = $h === 0 ? $WD[(int)date('w', $t)] : ($h % 2 ? '' : $h);   // 44 h: every 2nd hour fits
+}
+$hx = fn($i) => $lab[$i] ?? '';
+$on = fn(array $a) => array_map(fn($v) => $v !== null, $a);
+$pl = fn($v, $d = 1) => number_format((float)$v, $d, ',', '');
+$deg = fn($v) => $pl($v) . '°C';
+$zl  = fn($v) => $pl($v, 2) . ' zł';
+$now = $isToday ? min($N - 1, max(0, $nowSlot)) : null;
+$common = ['n' => $N, 'xlabel' => $hx, 'vgrid' => $vg, 'ticks' => $tk];   // "now" not marked (user 16.12)
 ?>
-<div class="card-title"><?= $title ?></div>
-<?= chart_render([
-    'width'        => 1600,
-    'height'       => 750,
-    'font_size_axis' => 24,
-    'categories'   => $cats,
-    'label_min_px' => 20,
-    'annotations'  => [
-        ['x' => '0',  'color' => '#ffffff', 'dash' => 4, 'gap' => 4],
-        ['x' => '+0', 'color' => '#ffffff', 'dash' => 4, 'gap' => 4],
-    ],
-    'yaxis'        => [
-        ['color' => '#f44336', 'decimals' => 0, 'grids' => 8, 'min' => $y0_min, 'max' => $y0_max, 'oy_label_below' => ['text' => '°C',  'color' => '#f44336']],
-        ['color' => '#42a5f5', 'decimals' => 2, 'grids' => 8, 'side' => 'right', 'min' => $y1_min, 'max' => $y1_max, 'oy_label_below' => ['text' => 'PLN', 'color' => '#42a5f5']],
-        ['min' => 0, 'max' => 100, 'side' => 'right', 'hidden' => true],
-    ],
-    'legend' => [
-        ['color' => '#4caf50', 'label' => 'Grzej',       'type' => 'area', 'fill_opacity' => 0.29, 'border' => false],
-        ['color' => '#e65100', 'label' => 'Czekaj',      'type' => 'area', 'fill_opacity' => 0.29, 'border' => false],
-        ['color' => '#ffeb3b', 'label' => 'Czekaj (dlugo)', 'type' => 'area', 'fill_opacity' => 0.29, 'border' => false],
-        ['color' => '#f44336', 'label' => 'Bufor Temp Góra', 'type' => 'line'],
-        ['color' => '#ff9800', 'label' => 'Bufor Temp Dół', 'type' => 'line'],
-        ['color' => '#f44336', 'label' => 'Target',      'type' => 'line_thick'],
-        ['color' => '#42a5f5', 'label' => 'PLN/kWh',        'type' => 'line'],
-        ['color' => '#9e9e9e', 'label' => 'TGE Continuous (estymata)', 'type' => 'line', 'line_width' => 1, 'dash' => 4, 'gap' => 4],
-        ['color' => '#42a5f5', 'label' => 'Próg grzałki',   'type' => 'line'],
-        ['color' => '#42a5f5', 'label' => 'Prysznic',    'type' => 'area', 'fill_opacity' => 0.37],
-        ['color' => '#9c27b0', 'label' => 'Zmywarka',    'type' => 'area', 'fill_opacity' => 0.37, 'border' => false],
-        ['color' => '#4caf50', 'label' => 'Pralka',      'type' => 'area', 'fill_opacity' => 0.37],
-        ['color' => '#f44336', 'label' => 'Nagrzewnica', 'type' => 'area', 'fill_opacity' => 0.37],
-        ['color' => '#e91e63', 'label' => 'Podłogówka',  'type' => 'area', 'fill_opacity' => 0.37],
-        ['color' => '#ff9800', 'label' => 'Próg zaworu',   'type' => 'line'],
-        ['color' => '#f44336', 'label' => 'Grzałka 2 (góra)',  'type' => 'line_thick'],
-        ['color' => '#ff9800', 'label' => 'Grzałka 1 (dół)',  'type' => 'line_thick'],
-    ],
+<style>.bf-h{font-size:13px;color:#ddd;font-weight:600;margin:12px 0 0}.bf-h:first-of-type{margin-top:0}
+.bf-nav{display:flex;gap:6px;justify-content:center;align-items:center;margin:0 0 6px}
+.bf-nb{background:#2a2a2a;border:none;border-radius:6px;color:#cfe3ff;cursor:pointer;padding:4px 12px;font-size:12px;-webkit-tap-highlight-color:transparent}
+.bf-nb:disabled{opacity:.3;cursor:default}
+.bf-nd{min-width:110px;text-align:center;font-size:12px;color:#aaa}.bf-nav+.bf-h{margin-top:0}</style>
+<?php // ±24 h within the 8-day swipe list of card_temps (window.tcBuforGo); swipe still works ?>
+<div class="bf-nav">
+  <button class="bf-nb" <?= $daysBack >= 7 ? 'disabled' : '' ?> onclick="window.tcBuforGo && tcBuforGo(<?= $daysBack + 1 ?>)">−24 h</button>
+  <span class="bf-nd"><?= $isToday ? 'Dziś' : htmlspecialchars(tym_days_ago($daysBack) . ' · ' . date('d.m', strtotime($refDate))) ?></span>
+  <button class="bf-nb" <?= $isToday ? 'disabled' : '' ?> onclick="window.tcBuforGo && tcBuforGo(<?= $daysBack - 1 ?>)">+24 h</button>
+</div>
+<div class="bf-h">Bufor</div>
+<?= svgchart($common + [
+    'h' => 250, 'unit' => '°', 'min_span' => 12,
     'series' => [
-        ['type' => 'area', 'data' => $future, 'color' => '#333333', 'yaxis' => 2, 'fill_alpha' => 80, 'line_width' => 0],
-        ['type' => 'bar', 'data' => $grzej,    'color' => '#4caf50', 'yaxis' => 2, 'color_alpha' => 90, 'bar_gap_pct' => 0],
-        ['type' => 'bar', 'data' => $czekaj_s, 'color' => '#e65100', 'yaxis' => 2, 'color_alpha' => 90, 'bar_gap_pct' => 0],
-        ['type' => 'bar', 'data' => $czekaj_l, 'color' => '#ffeb3b', 'yaxis' => 2, 'color_alpha' => 90, 'bar_gap_pct' => 0],
-        ['type' => 'area', 'data' => $prysz,  'color' => '#42a5f5', 'yaxis' => 2, 'fill_alpha' => 80, 'line_width' => 5],
-        ['type' => 'area', 'data' => $zmyw,   'color' => '#9c27b0', 'yaxis' => 2, 'fill_alpha' => 80, 'line_width' => 0],
-        ['type' => 'area', 'data' => $pral,   'color' => '#4caf50', 'yaxis' => 2, 'fill_alpha' => 80, 'line_width' => 5],
-        ['type' => 'area', 'data' => $nagr,   'color' => '#f44336', 'yaxis' => 2, 'fill_alpha' => 80],
-        ['type' => 'area', 'data' => $podl,    'color' => '#e91e63', 'yaxis' => 2, 'fill_alpha' => 80],
-        ['type' => 'line', 'data' => $zmyw_zS, 'color' => '#9c27b0', 'yaxis' => 2, 'line_width' => 8],
-        ['type' => 'line', 'data' => $zmyw_zD, 'color' => '#9c27b0', 'yaxis' => 2, 'line_width' => 8, 'dash' => 6],
-        ['type' => 'line', 'data' => $grzGora, 'color' => '#f44336', 'yaxis' => 2, 'line_width' => 6],
-        ['type' => 'line', 'data' => $grzDol,  'color' => '#ff9800', 'yaxis' => 2, 'line_width' => 6],
-        ['type' => 'line', 'data' => $target, 'color' => '#f44336', 'yaxis' => 0, 'line_width' => 8],
-        ['type' => 'line', 'data' => $temp,     'color' => '#f44336', 'yaxis' => 0],
-        ['type' => 'line', 'data' => $temp_dol, 'color' => '#ff9800', 'yaxis' => 0],
-        ['type' => 'line', 'data' => $cont,      'color' => '#9e9e9e', 'yaxis' => 1, 'line_width' => 1, 'dash' => 4, 'gap' => 4, 'null_gap' => true],
-        ['type' => 'line', 'data' => $price,     'color' => '#42a5f5', 'yaxis' => 1, 'color_alpha' => 35],
-        ['type' => 'line', 'data' => $prog_line, 'color' => '#42a5f5', 'yaxis' => 1, 'line_width' => 1, 'dash' => 8],
-        ['type' => 'line', 'data' => array_map(fn($v) => $v / 2, $prog_line), 'color' => '#ffffff', 'yaxis' => 1, 'line_width' => 1, 'dash' => 8],
-        ['type' => 'line', 'data' => array_fill(0, count($cats), 0.40), 'color' => '#ff9800', 'yaxis' => 1, 'line_width' => 1, 'dash' => 8],
+        ['data' => $target,   'color' => '#b0bec5', 'w' => 1.2, 'name' => 'cel',  'fmt' => $deg, 'area' => .13],
+        ['data' => $temp,     'color' => '#f44336', 'w' => 2.2, 'name' => 'góra', 'fmt' => $deg],
+        ['data' => $temp_dol, 'color' => '#ff9800', 'w' => 2.2, 'name' => 'dół',  'fmt' => $deg],
+    ],
+    'strips' => [
+        ['label' => 'grzałka góra', 'color' => '#f44336', 'on' => $on($grzGora)],
+        ['label' => 'grzałka dół',  'color' => '#ff9800', 'on' => $on($grzDol)],
+    ],
+]) ?>
+<div class="bf-h">Cena prądu</div>
+<?= svgchart($common + [
+    'h' => 270, 'dec' => 2, 'min_span' => .6,
+    'series' => [
+        ['data' => $prog_line, 'color' => '#42a5f5', 'w' => 1.2, 'name' => 'próg grzałki', 'fmt' => $zl, 'faint' => true, 'dash' => '6 5'],
+        ['data' => array_fill(0, $N, 0.40), 'color' => '#ff9800', 'w' => 1.2, 'name' => 'próg zaworu', 'fmt' => $zl, 'faint' => true, 'dash' => '6 5'],
+        ['data' => $price, 'color' => '#64b5f6', 'w' => 2.4, 'name' => 'cena', 'fmt' => $zl],
+    ],
+    'strips' => [
+        ['label' => 'grzej',        'color' => '#4caf50', 'on' => $on($grzej)],
+        ['label' => 'czekaj',       'color' => '#e65100', 'on' => $on($czekaj_s)],
+        ['label' => 'czekaj długo', 'color' => '#fdd835', 'on' => $on($czekaj_l)],
+    ],
+]) ?>
+<div class="bf-h">Odbiory ciepła</div>
+<?= svgchart($common + [
+    'h' => 155,   // 5 strip rows only: (12 + 26 + 5 x 17) / 0.8
+    'strips' => [
+        ['label' => 'prysznic',    'color' => '#42a5f5', 'on' => $on($prysz)],
+        ['label' => 'zmywarka',    'color' => '#ab47bc', 'on' => $on($zmyw)],
+        ['label' => 'pralka',      'color' => '#66bb6a', 'on' => $on($pral)],
+        ['label' => 'nagrzewnica', 'color' => '#f44336', 'on' => $on($nagr)],
+        ['label' => 'podłogówka',  'color' => '#ec407a', 'on' => $on($podl)],
     ],
 ]) ?>
 <details style="margin: 8px 0 0 0; background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.06); border-radius: 4px;">

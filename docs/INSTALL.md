@@ -252,7 +252,7 @@ The repo has no voice recordings, only their texts. Generate the files yourself:
 - Save as mp3 under the exact name from the list (e.g. `pralka.mp3`)
 - Copy to `/opt/tymos/tymos/snd/` on the Pi, `chmod 644`
 - No reload needed: the kiosk picks up new files within 5 minutes
-- Missing file = that announcement is silent (`pralka_30min` / `pralka_90min` fall back to `pralka`)
+- Missing file = that announcement is silent (`pralka_90min` falls back to `pralka`)
 
 ## Backup
 

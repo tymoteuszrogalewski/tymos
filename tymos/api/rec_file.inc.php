@@ -6,8 +6,9 @@ $path = REC_ROOT . '/' . ($m[2] === 'ts' ? 'hd' : 'prev') . "/$cam/$f";
 header_remove('Pragma');
 if (!is_file($path)) {
     // Gone from RAM: the remote archive may have it (REC_ARCHIVE_URL).
-    $sz = $m[2] === 'ts' ? (rec_remote()[$cam][$f] ?? 0) : 0;
-    $in = $sz ? @fopen(REC_ARCHIVE_URL . "/$cam/$f", 'rb', false, stream_context_create(['http' => ['timeout' => 15]])) : false;
+    // Unreachable archive: answer at once (the player shows its gap card) instead of hanging 15 s.
+    $sz = $m[2] === 'ts' && rec_archive_up() ? (rec_remote()[$cam][$f] ?? 0) : 0;
+    $in = $sz ? @fopen(REC_ARCHIVE_URL . "/$cam/$f", 'rb', false, stream_context_create(['http' => ['timeout' => 8]])) : false;
     if (!$in) { http_response_code(404); exit; }
     header('Cache-Control: private, max-age=86400');
     header('Content-Type: video/mp2t');

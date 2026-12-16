@@ -43,7 +43,10 @@ const TYPY = ['zmieszane', 'bio', 'plastik', 'papier', 'szklo'];
 // Wycinek [x, y, w, h] w pikselach pelnej klatki parking_hd (2688x1520): pas drogi + skraj trawy
 // nad dachem Skody, tam gdzie stoja smieci. Nizej zaczyna sie dach auta (stoi roznie).
 const KAMERA  = 'parking_hd';
-const WYCINEK = [1500, 150, 260, 62];
+// Wycinki porownywane osobno, kazdy z wlasna pula; wynik = najwiekszy. '' = pierwotny (kosze przy drodze),
+// 'prawo' = na prawo od dachu Skody (2026-12-15: worki plastiku staly tam i stary wycinek lapal tylko ich
+// brzeg — 13% w nocy, haczyk odwolany; tu 36-44%). Dach/bagaznik Skody tu nie siega.
+const WYCINKI = ['' => [1500, 150, 260, 62], 'prawo' => [1740, 160, 175, 90]];
 const PROBKA  = [1450, 150, 470, 180];   // szerszy kadr do probek (strojenie), nie do porownania
 
 const SKALA_W     = 128;  // wycinek zmniejszany do tej szerokosci (szum, wydajnosc)
@@ -96,14 +99,17 @@ function klatka() {
     return $im ?: null;
 }
 
-// Wycinek zmniejszony do SKALA_W — to on idzie do puli (png) i do porownania.
-function wytnij($im) {
-    [$x, $y, $w, $h] = WYCINEK;
-    $sh = (int)round($h * SKALA_W / $w);
-    $out = imagecreatetruecolor(SKALA_W, $sh);
-    imagecopyresampled($out, $im, 0, 0, $x, $y, SKALA_W, $sh, $w, $h);
+// Wycinek zmniejszony w skali SKALA_W / szerokosc pierwotnego — to on idzie do puli (png) i do porownania.
+function wytnij($im, $nazwa = '') {
+    [$x, $y, $w, $h] = WYCINKI[$nazwa];
+    $k = SKALA_W / WYCINKI[''][2];
+    $sw = (int)round($w * $k); $sh = (int)round($h * $k);
+    $out = imagecreatetruecolor($sw, $sh);
+    imagecopyresampled($out, $im, 0, 0, $x, $y, $sw, $sh, $w, $h);
     return $out;
 }
+
+function plik_bazy($nazwa) { return BAZA . '/' . KAMERA . ($nazwa === '' ? '' : "-$nazwa"); }
 
 // Mapa krawedzi [y][x] => 1 (Sobel na rozmytej szarosci). null = szara/pusta klatka (zerwany strumien).
 function kontury($wyc) {
@@ -152,8 +158,8 @@ function roznica($a, $b) {
 }
 
 // Pula: bazy z PULA_DNI ostatnich dni, w ktorych byl zapis (przerwy na wywoz nie oprozniaja puli).
-function pula() {
-    $pliki = glob(BAZA . '/' . KAMERA . '_????????_??.png') ?: [];
+function pula($nazwa = '') {
+    $pliki = glob(plik_bazy($nazwa) . '_????????_??.png') ?: [];
     $dni = array_unique(array_map(fn($f) => substr(basename($f, '.png'), -11, 8), $pliki));
     rsort($dni);
     $dni = array_slice($dni, 0, PULA_DNI);
@@ -173,6 +179,17 @@ function wynik_pula($k, $pula) {
     foreach ($pula as $b) { $u = roznica($k, $b); if ($min === null || $u < $min) $min = $u; }
     return $min;
 }
+
+// Wynik klatki: najwiekszy z wycinkow (kazdy wzgledem swojej puli); null = zaden nie dal wyniku.
+function wynik_klatki($im, $pule) {
+    $max = null;
+    foreach ($pule as $nazwa => $pula) {
+        $u = wynik_pula(kontury(wytnij($im, $nazwa)), $pula);
+        if ($u !== null && ($max === null || $u > $max)) $max = $u;
+    }
+    return $max;
+}
+function pule() { $out = []; foreach (array_keys(WYCINKI) as $n) $out[$n] = pula($n); return $out; }
 
 // Probka do strojenia: szerszy kadr w pelnej rozdzielczosci.
 function probka($im, $nazwa) {
@@ -215,15 +232,16 @@ if ($tryb === 'baseline') {
     $im = klatka();
     if (!$im) { pomiar_csv('baseline', null, 'brak klatki'); exit(0); }
     probka($im, date('Ymd_H'));
-    $wyc = wytnij($im);
-    $k = kontury($wyc);
-    $udz = wynik_pula($k, pula());   // na pustym powinno byc nisko — kontrola progu
+    $k = kontury(wytnij($im));
+    $udz = wynik_klatki($im, pule());   // na pustym powinno byc nisko — kontrola progu
     pomiar_csv('baseline', $udz, $zamrozone ? 'zamrozone' : ($k ? 'zapis' : 'szara klatka'));
     if (!$zamrozone && $k) {
-        imagepng($wyc, BAZA . '/' . KAMERA . '_' . date('Ymd_H') . '.png');
         $granica = date('Ymd', strtotime('-' . TRZYMAJ_DNI . ' days'));
-        foreach (glob(BAZA . '/' . KAMERA . '_????????_??.png') ?: [] as $f)
-            if (substr(basename($f, '.png'), -11, 8) < $granica) @unlink($f);
+        foreach (array_keys(WYCINKI) as $n) {
+            imagepng(wytnij($im, $n), plik_bazy($n) . '_' . date('Ymd_H') . '.png');
+            foreach (glob(plik_bazy($n) . '_????????_??.png') ?: [] as $f)
+                if (substr(basename($f, '.png'), -11, 8) < $granica) @unlink($f);
+        }
     }
     exit(0);
 }
@@ -273,20 +291,21 @@ if ($tryb === 'person') {
     @touch($flaga_p);
 }
 
-$pula = pula();
+$pule = pule();
 $min = null; $ostatnia = null;
 for ($i = 0; $i < KLATKI; $i++) {
     if ($i) sleep(KLATKI_ODSTEP);
     $im = klatka();
     if (!$im) continue;
     $ostatnia = $im;
-    $u = wynik_pula(kontury(wytnij($im)), $pula);
+    $u = wynik_klatki($im, $pule);
     if ($u !== null && ($min === null || $u < $min)) $min = $u;
     if ($i === 0 && $tryb !== 'stan') probka($im, date('Ymd_His') . "_{$tryb}");
 }
 $stoi = $min !== null && $min > PROG_UDZIAL;
-$opis = ($min === null ? '?' : round($min * 100) . '%') . ', pula ' . count($pula);
-pomiar_csv($tryb, $min, implode('+', $typy) . " $dt pula=" . count($pula));
+$ile = implode('/', array_map('count', $pule));
+$opis = ($min === null ? '?' : round($min * 100) . '%') . ", pula $ile";
+pomiar_csv($tryb, $min, implode('+', $typy) . " $dt pula=$ile");
 
 // Puste pomiary stan z rzedu, niezaleznie od wywozu (brak obrazu = bez zmian).
 $pustych = $min === null ? (int)($old['pustych'] ?? 0) : ($stoi ? 0 : (int)($old['pustych'] ?? 0) + 1);
