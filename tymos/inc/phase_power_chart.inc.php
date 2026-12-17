@@ -1,7 +1,7 @@
 <?php
 /**
  * inc/phase_power_chart.inc.php — wspolny silnik wykresow obciazenia PER FAZA
- * (BleBox Pstryk: device300 = L1, device301 = L2, device302 = L3).
+ * (L1/L2/L3 z miernika wybranego w inc/phase_meter.inc.php: BleBox Pstryk albo Shelly 3EM).
  *
  * Uzywaja go dwie karty, kazda z wlasnym swipe:
  *   card_pstryk_live — okno 2,5 h, 900 slotow po 10 s, JEDNA PROBKA = JEDEN PIKSEL, swipe co 2,5 h wstecz
@@ -13,6 +13,7 @@
  */
 require_once __DIR__ . '/chart.inc.php';
 require_once __DIR__ . '/power_limits.inc.php';
+require_once __DIR__ . '/phase_meter.inc.php';
 
 const PPC_W        = 997;    // 900 kolumn wykresu + 45 lewo (os kW) + 52 prawo (os A)
 const PPC_H        = 300;
@@ -154,14 +155,15 @@ function ppc_phase_data($db, int $t0, int $stepSec, int $slots): array
     $l3 = array_fill(0, $slots, null);
     $fromSql = date('Y-m-d H:i:s', $t0);
     $endSql  = date('Y-m-d H:i:s', $t0 + $slots * $stepSec);
+    [$t1, $t2, $t3] = pm_phase_tables($db, $t0);
     $res = $db->query("
         SELECT FLOOR((UNIX_TIMESTAMP(d300.ts) - {$t0}) / {$stepSec}) AS slot,
                ROUND(MAX(d300.power), 1) AS p1,
                ROUND(MAX(d301.power), 1) AS p2,
                ROUND(MAX(d302.power), 1) AS p3
-        FROM device300 d300
-        LEFT JOIN device301 d301 ON d301.ts = d300.ts
-        LEFT JOIN device302 d302 ON d302.ts = d300.ts
+        FROM {$t1} d300
+        LEFT JOIN {$t2} d301 ON d301.ts = d300.ts
+        LEFT JOIN {$t3} d302 ON d302.ts = d300.ts
         WHERE d300.ts >= '{$fromSql}' AND d300.ts < '{$endSql}'
         GROUP BY slot
         ORDER BY slot

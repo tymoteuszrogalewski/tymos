@@ -110,7 +110,7 @@ function pwr_limit_note(): string
 }
 
 /**
- * Godzinowe maksimum obciazenia NAJGORSZEJ FAZY dla podanej daty (device300/301/302 = L1/L2/L3).
+ * Godzinowe maksimum obciazenia NAJGORSZEJ FAZY dla podanej daty (L1/L2/L3 z pm_phase_tables).
  *
  * Swiadomie NIE suma trzech faz: wkladka dziala na kazda faze OSOBNO, wiec o bezpieczenstwie decyduje
  * najbardziej obciazona faza. Suma domu 15 kW przy asymetrii moze oznaczac 32 A na jednej fazie.
@@ -121,14 +121,16 @@ function pwr_worst_phase_hourly($db, string $date): array
 {
     $out = array_fill(0, 24, null);
     if (!$db) return $out;
+    require_once __DIR__ . '/phase_meter.inc.php';
+    [$t1, $t2, $t3] = pm_phase_tables($db, (int)strtotime($date . ' 00:00:00'));
     $res = $db->query("
         SELECT HOUR(d300.ts) AS h,
                GREATEST(COALESCE(MAX(d300.power), 0),
                         COALESCE(MAX(d301.power), 0),
                         COALESCE(MAX(d302.power), 0)) AS mx
-        FROM device300 d300
-        LEFT JOIN device301 d301 ON d301.ts = d300.ts
-        LEFT JOIN device302 d302 ON d302.ts = d300.ts
+        FROM {$t1} d300
+        LEFT JOIN {$t2} d301 ON d301.ts = d300.ts
+        LEFT JOIN {$t3} d302 ON d302.ts = d300.ts
         WHERE DATE(d300.ts) = '" . $db->real_escape_string($date) . "'
         GROUP BY HOUR(d300.ts)
     ");

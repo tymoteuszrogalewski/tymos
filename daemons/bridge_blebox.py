@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """
-TymOS — BleBox Bridge: PstrykEnergyMeter -> MQTT
+TymOS — BleBox Bridge: mierniki 3-fazowe po HTTP -> MQTT
+(BleBox PstrykEnergyMeter + Shelly 3EM-63 Gen3)
 
 Co robi daemon:
-  1. Pobiera liste urzadzen BleBox z tabeli `devices` (gdzie ieee zaczyna sie od "blebox_").
-  2. Co 10s odpytuje HTTP `/state` kazdego urzadzenia (miernik 3-fazowy: L1/L2/L3 + suma).
+  1. Pobiera liste mierników z tabeli `devices` (ieee zaczyna sie od "blebox_" albo "shelly_").
+  2. Co 10s odpytuje HTTP kazdy miernik (L1/L2/L3 + suma): BleBox `/state`,
+     Shelly `/rpc/EM.GetStatus` + `/rpc/EMData.GetStatus`.
   3. Parsuje odpowiedz i publikuje na MQTT do `tymos/blebox/<nazwa>`.
   4. Glowny listener (tymos.py) subskrybuje `tymos/blebox/#` i zapisuje do `device<ID>`.
 
@@ -124,7 +126,7 @@ def check_reload_flag():
 # ---------------------------------------------------------------------------
 # Rejestracja urzadzen (auto-discovery do `devices`)
 # ---------------------------------------------------------------------------
-def register_device(nickname, device_id, model, fields_dict):
+def register_device(nickname, device_id, model, fields_dict, ip=None):
     """
     Zapisuje urzadzenie w tabeli `devices` przy pierwszym widzeniu.
     Przy kolejnych — aktualizuje `last_seen` (throttled co LAST_SEEN_THROTTLE sekund).
@@ -136,10 +138,10 @@ def register_device(nickname, device_id, model, fields_dict):
             last_seen_update[device_id] = now_t
         return
     fields_json = json.dumps(fields_dict)
-    db_exec("""INSERT INTO devices (device, ieee, model, fields, first_seen, last_seen)
-               VALUES (%s, %s, %s, %s, NOW(), NOW())
+    db_exec("""INSERT INTO devices (device, ieee, model, fields, ip, first_seen, last_seen)
+               VALUES (%s, %s, %s, %s, %s, NOW(), NOW())
                ON DUPLICATE KEY UPDATE last_seen=NOW()""",
-            (nickname, device_id, model, fields_json))
+            (nickname, device_id, model, fields_json, ip))
     registered_devices.add(device_id)
     last_seen_update[device_id] = time.time()
     log("INFO", "register", "Zarejestrowano: %s (%s)" % (nickname, device_id[:16]))
@@ -191,17 +193,81 @@ def parse_pstryk_state(data):
 
 
 # ---------------------------------------------------------------------------
+# Shelly 3EM-63 Gen3 parser
+# ---------------------------------------------------------------------------
+def http_json(url):
+    with urllib.request.urlopen(url, timeout=5) as req:
+        return json.loads(req.read().decode())
+
+
+def parse_shelly_em(em, emd):
+    """
+    Shelly 3EM Gen3 (profil triphase): EM.GetStatus (chwilowe) + EMData.GetStatus (liczniki Wh).
+    Zwraca ten sam ksztalt co parse_pstryk_state: 0 -> suma, 1 -> L1 (a), 2 -> L2 (b), 3 -> L3 (c).
+    Moc ujemna = przeplyw w strone sieci albo odwrocony cegowy przekladnik.
+    """
+    phases = {}
+    for pid, p in ((1, "a"), (2, "b"), (3, "c")):
+        v = {}
+        if em.get(p + "_act_power") is not None:
+            v["power"] = round(float(em[p + "_act_power"]), 1)
+        if em.get(p + "_aprt_power") is not None:
+            v["apparent_power"] = round(float(em[p + "_aprt_power"]), 1)
+        if em.get(p + "_voltage") is not None:
+            v["voltage"] = round(float(em[p + "_voltage"]), 1)
+        if em.get(p + "_current") is not None:
+            v["current"] = round(float(em[p + "_current"]), 2)
+        if em.get(p + "_freq") is not None:
+            v["frequency"] = round(float(em[p + "_freq"]), 1)
+        if em.get(p + "_pf") is not None:
+            v["pf"] = round(float(em[p + "_pf"]), 2)
+        if emd.get(p + "_total_act_energy") is not None:
+            v["energy"] = round(float(emd[p + "_total_act_energy"]) / 1000.0, 3)
+        if emd.get(p + "_total_act_ret_energy") is not None:
+            v["energy_reverse"] = round(float(emd[p + "_total_act_ret_energy"]) / 1000.0, 3)
+        phases[pid] = v
+    s = {}
+    if em.get("total_act_power") is not None:
+        s["power"] = round(float(em["total_act_power"]), 1)
+    if em.get("total_aprt_power") is not None:
+        s["apparent_power"] = round(float(em["total_aprt_power"]), 1)
+    if em.get("total_current") is not None:
+        s["current"] = round(float(em["total_current"]), 2)
+    volts = [phases[i]["voltage"] for i in (1, 2, 3) if "voltage" in phases[i]]
+    if volts:
+        s["voltage"] = round(sum(volts) / len(volts), 1)
+    if "frequency" in phases[1]:
+        s["frequency"] = phases[1]["frequency"]
+    if emd.get("total_act") is not None:
+        s["energy"] = round(float(emd["total_act"]) / 1000.0, 3)
+    if emd.get("total_act_ret") is not None:
+        s["energy_reverse"] = round(float(emd["total_act_ret"]) / 1000.0, 3)
+    phases[0] = s
+    return phases
+
+
+def read_meter(cfg):
+    """Odczyt jednego miernika -> (phases, model)."""
+    if cfg["kind"] == "shelly":
+        em = http_json("http://%s/rpc/EM.GetStatus?id=0" % cfg["ip"])
+        emd = http_json("http://%s/rpc/EMData.GetStatus?id=0" % cfg["ip"])
+        return parse_shelly_em(em, emd), "Shelly 3EM"
+    return parse_pstryk_state(http_json("http://%s/state" % cfg["ip"])), "Pstryk"
+
+
+# ---------------------------------------------------------------------------
 # Ladowanie urzadzen z DB
 # ---------------------------------------------------------------------------
 def load_devices_from_db():
-    """Zwraca liste dictow [{name, ip}] dla urzadzen BleBox (ieee zaczyna sie od 'blebox_')."""
-    rows = db_exec("SELECT DISTINCT ip, device FROM devices "
-                   "WHERE ieee LIKE 'blebox_%%' AND deleted=0 AND ip IS NOT NULL "
+    """Zwraca liste dictow [{name, ip, kind}] mierników (ieee 'blebox_%' albo 'shelly_%', z ip)."""
+    rows = db_exec("SELECT ip, MIN(ieee) FROM devices "
+                   "WHERE (ieee LIKE 'blebox_%%' OR ieee LIKE 'shelly_%%') AND deleted=0 AND ip IS NOT NULL "
                    "GROUP BY ip")
     devs = []
     if rows:
         for r in rows:
-            devs.append({"name": r[0].replace(".", "_"), "ip": r[0]})
+            kind = "shelly" if r[1].startswith("shelly_") else "blebox"
+            devs.append({"name": r[0].replace(".", "_"), "ip": r[0], "kind": kind})
     return devs
 
 
@@ -252,10 +318,7 @@ def poll_thread():
         # Odpytaj kazdy BleBox i publikuj
         for cfg in DEVICES:
             try:
-                url = "http://%s/state" % cfg["ip"]
-                req = urllib.request.urlopen(url, timeout=5)
-                data = json.loads(req.read().decode())
-                phases = parse_pstryk_state(data)
+                phases, model = read_meter(cfg)
 
                 # Odczyt sie udal — jesli wczesniej byly porazki, zamknij je jednym INFO
                 if fail_count.get(cfg["ip"]):
@@ -265,7 +328,7 @@ def poll_thread():
                 for pid, values in phases.items():
                     pname = phase_names.get(pid, "phase_%d" % pid)
                     safe_name = cfg["name"].lower().replace(" ", "_") + "_" + pname
-                    device_id = "blebox_%s_%s" % (cfg["ip"].replace(".", "_"), pname)
+                    device_id = "%s_%s_%s" % (cfg["kind"], cfg["ip"].replace(".", "_"), pname)
 
                     values["device_id"] = device_id
                     values["nickname"] = "%s %s" % (cfg["name"], pname.upper())
@@ -273,7 +336,7 @@ def poll_thread():
 
                     topic = "%s/%s" % (MQTT_TOPIC_PREFIX, safe_name)
                     fields_for_db = {k: v for k, v in values.items() if k not in ("device_id", "nickname", "phase")}
-                    register_device(values["nickname"], device_id, "Pstryk", fields_for_db)
+                    register_device(values["nickname"], device_id, model, fields_for_db, cfg["ip"])
 
                     # Publikuj tylko dla urzadzen wlaczonych w GUI
                     if device_id not in _enabled_set:

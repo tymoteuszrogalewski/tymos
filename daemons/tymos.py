@@ -1267,8 +1267,8 @@ def _sanitize_name(name):
 
 def _resolve_set_topic(ieee, device_name):
     """Zwraca topic MQTT set dla urzadzenia na podstawie ieee"""
-    if ieee.startswith("blebox_"):
-        return None  # BleBox: read-only
+    if ieee.startswith("blebox_") or ieee.startswith("shelly_"):
+        return None  # HTTP meters (BleBox, Shelly 3EM): read-only
     z2m_name = ieee_to_z2m_name.get(ieee, device_name)
     return "zigbee2mqtt/%s/set" % z2m_name
 

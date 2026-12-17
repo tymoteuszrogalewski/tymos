@@ -383,6 +383,8 @@ if ($devFilter) {
             $conditions[] = "ieee LIKE 'cam_%'";
         } elseif (strpos('blebox', $wl) === 0 && strlen($wl) >= 2) {
             $conditions[] = "ieee LIKE 'blebox_%'";
+        } elseif (strpos('shelly', $wl) === 0 && strlen($wl) >= 2) {
+            $conditions[] = "ieee LIKE 'shelly_%'";
         } elseif (strpos('zigbee', $wl) === 0 && strlen($wl) >= 2) {
             $conditions[] = "ieee LIKE '0x%'";
         } elseif ($wl === 'z2m') {
@@ -402,6 +404,7 @@ $intIcons = [
     'ONVIF'   => '<img src="' . $imgUrl . '/int_onvif.png" style="height:14px;vertical-align:middle;margin-right:4px">',
     'BleBox'  => '<img src="' . $imgUrl . '/int_blebox.png" style="height:14px;vertical-align:middle;margin-right:4px">',
     'ESPHome' => '<img src="' . $imgUrl . '/int_esphome.svg" style="height:14px;vertical-align:middle;margin-right:4px">',
+    'Shelly'  => '<span style="font-size:10px;font-weight:700;color:#2f6db5;vertical-align:middle;margin-right:4px">S</span>',
 ];
 
 // Pobierz stan kontrolowalnych urzadzen z devices.last_state JSON (source of truth z daemona).
@@ -464,6 +467,7 @@ while ($r = $rows->fetch_assoc()) {
         if (strpos($ieee, '0x') === 0) $integration = 'Zigbee';
         elseif (strpos($ieee, 'cam_') === 0) $integration = 'ONVIF';
         elseif (strpos($ieee, 'blebox_') === 0) $integration = 'BleBox';
+        elseif (strpos($ieee, 'shelly_') === 0) $integration = 'Shelly';
         elseif (strpos($ieee, 'esphome_') === 0) $integration = 'ESPHome';
         else $integration = '';
         $intIcon = $intIcons[$integration] ?? '';

@@ -8,7 +8,7 @@ $db->set_charset('utf8mb4');
 $daemons = [
     ['key' => 'tymos',  'service' => 'tymos-mqtt-listener',  'name' => 'TymOS Listener',  'desc' => 'MQTT listener, akcje, zapis danych'],
     ['key' => 'onvif',  'service' => 'tymos-onvif-bridge',   'name' => 'ONVIF Bridge',    'desc' => 'Kamery ONVIF (eventy, detekcja)'],
-    ['key' => 'blebox', 'service' => 'tymos-blebox-bridge',  'name' => 'BleBox Bridge',   'desc' => 'BleBox Pstryk'],
+    ['key' => 'blebox', 'service' => 'tymos-blebox-bridge',  'name' => 'BleBox Bridge',   'desc' => 'BleBox Pstryk + Shelly 3EM'],
     ['key' => 'esphome','service' => 'tymos-esphome-bridge', 'name' => 'ESPHome Bridge',  'desc' => 'ESP32 (rekuperator, itp.)'],
 ];
 
