@@ -6,6 +6,7 @@
  *   2) Grzanie [W]: grzejnik salon dev1197 i Liwia dev850 (pomiar z gniazdek S60), nagrzewnica wodna
  *      za reku (dev16 = tylko pompka/wentylator ~5 W, cieplo z bufora -> szacunek z powietrza),
  *      nagrzewnica wstepna reku (elektryczna, tez szacunek; Zehnder nie wlicza jej w `power`)
+ *      podlogowka lazienki (woda z bufora, stale ~103 W gdy pompka dev551 chodzi; kalibracja 2026-05)
  *   3) Chlodzenie: woda chlodnic (klimat_ai, 1 wiersz/min, 2 l/min kazda) + paski pracy
  * Params: view=daily|weekly|monthly|yearly.
  */
@@ -68,6 +69,11 @@ for ($i = 0; $i < $n; $i++) {
        ? 0.335 * $rk['sf'][$i] * max(0, $ph[$i] - $rk['st'][$i]) : null;   // dev851 average already reflects a partly-on hour
     $nagr[$i] = ($v !== null && $v >= ($Y ? 5 : 30)) ? round($v) : null;
 }
+// Bathroom floor heating: water from the buffer, pump plug dev551 (~4 W) has no heat sensor.
+// Night calibration 2026-05 (buffer drop with vs without it): ~103 W of heat while the pump runs.
+$PODL_W = 103;
+$lazienka = array_map(fn($f) => $f !== null && $f > 0 ? round($f * $PODL_W) : null,
+                      $agg('device551', ['f' => 'AVG(power > 2)'])['f']);
 $kwh = function (array $a) use ($P) { $s = 0; foreach ($a as $v) if ($v !== null) $s += $v * $P['hours']; return $s / 1000; };
 
 // 3) cooling: minutes of work per point (klimat_ai = 1 row/min), 2 l/min each cooler
@@ -84,7 +90,8 @@ $lw = $P['lw']; $vg = $P['vg']; $hx = $P['hx'];
 $pl  = fn($v, $d = 1) => number_format((float)$v, $d, ',', '');
 $deg = fn($v) => $pl($v) . '°C';
 $wat = fn($v) => $pl($v, 0) . ' W';
-$lit = fn($v) => $pl($v, 0) . ' l';
+$lu  = $Y ? 'l/dzień' : 'l/h';                 // one point = 1 day (year) or 1 hour (rest)
+$lit = fn($v) => $pl($v, 0) . ' ' . $lu;
 $sumK = fn($v) => $v >= 10 ? $pl($v, 0) : $pl($v, 1);
 ?>
 <style>
@@ -96,27 +103,28 @@ $sumK = fn($v) => $v >= 10 ? $pl($v, 0) : $pl($v, 1);
 <?= svgchart([
     'h' => 230, 'n' => $n, 'xlabel' => $hx, 'vgrid' => $vg, 'dec' => 0, 'unit' => '°C', 'min_span' => 10,
     'series' => [
-        ['data' => $slonce, 'color' => '#ffb300', 'w' => 1.6 * $lw, 'name' => 'podwórko słońce', 'fmt' => $deg, 'faint' => true],
-        ['data' => $cien,   'color' => '#64b5f6', 'w' => 2.4 * $lw, 'name' => 'podwórko cień', 'fmt' => $deg],
+        ['data' => $slonce, 'color' => '#ffb300', 'w' => 1.6 * $lw, 'name' => 'słońce', 'fmt' => $deg, 'faint' => true],
+        ['data' => $cien,   'color' => '#64b5f6', 'w' => 2.4 * $lw, 'name' => 'cień', 'fmt' => $deg],
         ['data' => $liwia,  'color' => '#f48fb1', 'w' => 2.6 * $lw, 'name' => 'Liwia', 'fmt' => $deg],
         ['data' => $salon,  'color' => '#ef5350', 'w' => 2.6 * $lw, 'name' => 'salon', 'fmt' => $deg],
     ],
 ]) ?>
 <div class="co-h">Grzanie</div>
-<div class="co-n">salon <?= $sumK($kwh($gSal)) ?> kWh · Liwia <?= $sumK($kwh($gLiw)) ?> kWh · nagrzewnica (woda z bufora) ~<?= $sumK($kwh($nagr)) ?> kWh · wstępna ~<?= $sumK($kwh($erv)) ?> kWh</div>
+<div class="co-n">salon <?= $sumK($kwh($gSal)) ?> kWh · Liwia <?= $sumK($kwh($gLiw)) ?> kWh · nagrzewnica (woda z bufora) ~<?= $sumK($kwh($nagr)) ?> kWh · wstępna ~<?= $sumK($kwh($erv)) ?> kWh · Łazienka ~<?= $sumK($kwh($lazienka)) ?> kWh</div>
 <?= svgchart([
     'h' => 230, 'n' => $n, 'xlabel' => $hx, 'vgrid' => $vg, 'dec' => 0, 'min' => 0, 'min_span' => 100,
     'series' => [
         ['data' => $nagr, 'color' => '#ffa726', 'w' => 2 * $lw, 'name' => 'nagrzewnica', 'fmt' => $wat, 'area' => .15],
         ['data' => $erv,  'color' => '#ba68c8', 'w' => 2 * $lw, 'name' => 'wstępna reku', 'fmt' => $wat, 'area' => .15],
-        ['data' => $gLiw, 'color' => '#f48fb1', 'w' => 2 * $lw, 'name' => 'grzejnik Liwia', 'fmt' => $wat, 'area' => .15],
-        ['data' => $gSal, 'color' => '#ef5350', 'w' => 2 * $lw, 'name' => 'grzejnik salon', 'fmt' => $wat, 'area' => .15],
+        ['data' => $lazienka, 'color' => '#4db6ac', 'w' => 2 * $lw, 'name' => 'Łazienka', 'fmt' => $wat, 'area' => .15],
+        ['data' => $gLiw, 'color' => '#f48fb1', 'w' => 2 * $lw, 'name' => 'Liwia', 'fmt' => $wat, 'area' => .15],
+        ['data' => $gSal, 'color' => '#ef5350', 'w' => 2 * $lw, 'name' => 'Salon', 'fmt' => $wat, 'area' => .15],
     ],
 ]) ?>
 <div class="co-h">Chłodzenie</div>
 <div class="co-n">woda chłodnic <?= $litres >= 1000 ? $pl($litres / 1000) . ' m³' : $pl($litres, 0) . ' l' ?></div>
 <?= svgchart([
-    'h' => 200, 'n' => $n, 'xlabel' => $hx, 'vgrid' => $vg, 'dec' => 0, 'min' => 0, 'min_span' => 10,
+    'h' => 200, 'n' => $n, 'xlabel' => $hx, 'vgrid' => $vg, 'dec' => 0, 'unit' => $lu, 'min' => 0, 'min_span' => 10,
     'series' => [
         ['data' => $woda, 'color' => '#4fc3f7', 'w' => 2 * $lw, 'name' => 'woda', 'fmt' => $lit, 'area' => .2],
     ],
