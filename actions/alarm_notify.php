@@ -56,6 +56,7 @@
  */
 
 require_once __DIR__ . '/lib/_log.inc.php';
+require_once __DIR__ . '/../tymos/inc/auth.inc.php';   // tymos_auth_ticket() for the TymOS link
 
 // src = stream go2rtc (z /api/streams). Zawsze _hd: parking 2688x1520, basen (C320WS) 2560x1440, doorbell 2560x1920
 // (doorbell_sd ma tylko 640x480 — nie uzywac). txt w konwencji "Miejsce — co".
@@ -282,7 +283,9 @@ for ($i = 1; $i <= $burst; $i++) {
         // chwili Telegram parsuje go jako HTML.
         $cap = htmlspecialchars($caption, ENT_QUOTES, 'UTF-8');
         if (!empty($targets[$target]['link'])) {
-            $cap .= "\n" . '<a href="' . htmlspecialchars($targets[$target]['link']['url'], ENT_QUOTES, 'UTF-8') . '">'
+            // ?k= = ticket (tymos/inc/auth.inc.php): Telegram opens links in its own browser, which never
+            // paired with TymOS — the ticket gives it a temporary session for the doorbell.
+            $cap .= "\n" . '<a href="' . htmlspecialchars($targets[$target]['link']['url'] . '?k=' . tymos_auth_ticket(), ENT_QUOTES, 'UTF-8') . '">'
                   . htmlspecialchars($targets[$target]['link']['txt'], ENT_QUOTES, 'UTF-8') . '</a>';
         }
         $payload = ['type' => 'album', 'html' => true, 'items' => [

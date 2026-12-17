@@ -7,6 +7,11 @@
     Require all denied
 </Files>
 
+# PHP-FPM settings of this directory (auth gate), not for the browser
+<Files ".user.ini">
+    Require all denied
+</Files>
+
 # Static files under js/ are referenced with ?v=<filemtime> (index.php, ui.php), so a changed file
 # always gets a new URL. Browsers may keep them for good: no request at all on kiosk start.
 # The kiosk UI itself (index.php/ui.php, all other JS is inlined there) stays no-store and is

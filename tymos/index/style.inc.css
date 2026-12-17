@@ -69,6 +69,14 @@ body.subm-on #divSubMenu {
   background: var(--accent-bg);
   color: var(--accent);
 }
+/* Telefon: 8 zakladek admina + strzalka nie miescily sie w szerokosci (ostatnie, np. Dostep, byly
+   poza ekranem). Waski ekran = pozycje dziela szerokosc po rowno (same ikony, bez paddingu);
+   gdyby kiedys bylo ich jeszcze wiecej, pasek przewija sie palcem w bok. */
+@media (max-width: 600px) {
+  #divSubMenu { padding: 0 4px; gap: 2px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  #divSubMenu::-webkit-scrollbar { display: none; }
+  .tab-item { flex: 1 0 34px; justify-content: center; padding: 0; }
+}
 
 /* ---- MAIN ---- */
 #divMain {

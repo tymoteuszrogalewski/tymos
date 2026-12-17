@@ -1,4 +1,4 @@
-<?php // POST — przywroc soft-deleted urzadzenie (deleted=0)
+<?php // POST ADMIN — przywroc soft-deleted urzadzenie (deleted=0)
 require_once __DIR__ . '/../inc/helpers.inc.php';
 
 $id = (int)($_POST['dev_id'] ?? 0);

@@ -1,4 +1,4 @@
-<?php
+<?php // ADMIN
 // GET ?dev_id=X — lista pol urzadzenia dla lazy dropdownu (triggers/conditions).
 // Zwraca [{f, label, on, val, unit, distinct:[...]}] — distinct ladowane z historii
 // lub z Z2M enum values, lub ['ON','OFF'] dla binary.

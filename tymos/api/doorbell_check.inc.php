@@ -19,4 +19,6 @@ $ack = ($r && $row = $r->fetch_row()) ? (int)$row[0] : 0;
 $r = $db->query("SELECT last_state FROM devices WHERE id = 1182");
 $st = ($r && $row = $r->fetch_row()) ? json_decode((string)$row[0], true) : [];
 $opened = (float)($st['__val_ts']['contact']['0'] ?? 0);
+// Ringing handset only on devices with the `alerts` flag (the iPad kiosk) — Admin -> Dostep.
+if (!tymos_can('alerts')) $t = 0;
 echo json_encode(['t' => ($t > $ack && $opened < $t && time() - $t <= 180) ? $t : 0]);

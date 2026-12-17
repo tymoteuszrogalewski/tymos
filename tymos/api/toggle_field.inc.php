@@ -1,4 +1,4 @@
-<?php // POST — wlacz/wylacz pole w enabled_fields urzadzenia (do wykresow/zapisu historii)
+<?php // POST ADMIN — wlacz/wylacz pole w enabled_fields urzadzenia (do wykresow/zapisu historii)
 require_once __DIR__ . '/../inc/helpers.inc.php';
 
 $id = (int)($_POST['dev_id'] ?? 0);

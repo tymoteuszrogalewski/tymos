@@ -1,4 +1,4 @@
-<?php // POST — usun akcje + reload daemona
+<?php // POST ADMIN — usun akcje + reload daemona
 require_once __DIR__ . '/../inc/helpers.inc.php';
 
 $id = (int)($_POST['action_id'] ?? 0);

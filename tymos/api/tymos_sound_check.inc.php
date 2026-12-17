@@ -10,6 +10,9 @@ $row = $r ? $r->fetch_assoc() : null;
 $ver = trim((string)@file_get_contents(__DIR__ . '/../VERSION'));
 if ($ver === '') $ver = '0';
 
+// Voice announcements only on devices with the `alerts` flag (Admin -> Dostep; the iPad kiosk).
+// Filtered here, not in the shell JS: a kiosk with an old shell in memory obeys it too.
+if (!tymos_can('alerts')) $row = null;
 $out = $row ? ['id' => (int)$row['id'], 'sound' => $row['sound'], 't' => (int)$row['t']] : ['id' => 0];
 $out['ver'] = $ver;
 echo json_encode($out);

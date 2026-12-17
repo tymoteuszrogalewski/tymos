@@ -1,4 +1,4 @@
-<?php // POST — enable/disable akcja (toggle z listy)
+<?php // POST ADMIN — enable/disable akcja (toggle z listy)
 require_once __DIR__ . '/../inc/helpers.inc.php';
 
 $id = (int)($_POST['action_id'] ?? 0);

@@ -1,4 +1,4 @@
-<?php // POST — wyslij Z2M GET dla pol writable (access & 2) enabled w urzadzeniu
+<?php // POST ADMIN — wyslij Z2M GET dla pol writable (access & 2) enabled w urzadzeniu
 $id = (int)($_POST['dev_id'] ?? 0);
 $row = $db->query("SELECT device, ieee, fields, enabled_fields FROM devices WHERE id={$id}")->fetch_assoc();
 if (!$row || strpos($row['ieee'], '0x') !== 0) { echo json_encode(['ok' => false]); exit; }

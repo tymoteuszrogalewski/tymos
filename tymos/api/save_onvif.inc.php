@@ -1,4 +1,4 @@
-<?php // POST — zapisz dane ONVIF kamery (ip, port, user, pass)
+<?php // POST ADMIN — zapisz dane ONVIF kamery (ip, port, user, pass)
 $id = (int)($_POST['dev_id'] ?? 0);
 $ip = trim($_POST['ip'] ?? '');
 $port = (int)($_POST['onvif_port'] ?? 0);

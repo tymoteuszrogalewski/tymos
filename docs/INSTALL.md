@@ -109,7 +109,20 @@ EOF
 chmod 440 /etc/sudoers.d/tymos-daemons
 ```
 
+Device access (roles admin / kiosk, pairing with a code — `tymos/inc/auth.inc.php`). Directory for the device
+map and the link key, plus one hour in which every new browser is approved automatically, so the first
+device (yours) becomes admin without a code:
+
+```bash
+install -d -o www-data -g www-data -m 750 /opt/tymos/var /opt/tymos/var/auth
+sudo -u www-data touch /opt/tymos/var/auth/devices.map
+mysql tymos -e "REPLACE INTO settings (k, v) VALUES ('auth_bootstrap_until', UNIX_TIMESTAMP() + 3600)"
+systemctl reload apache2
+```
+
 Open `https://<Pi IP>/` in a browser and accept the certificate warning — you should see the TymOS panel (still empty).
+Later devices show a 4-digit code; approve them in Settings → Access (🔑). Turn the automatic approval off there
+as soon as your devices are in.
 
 ## 7. TymOS daemons
 

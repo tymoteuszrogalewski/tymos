@@ -1,4 +1,4 @@
-<?php // POST — upload miniaturki modelu urzadzenia, resize 512x512 PNG, zapis do img/
+<?php // POST ADMIN — upload miniaturki modelu urzadzenia, resize 512x512 PNG, zapis do img/
 $model = preg_replace('/[^a-zA-Z0-9._\-]/', '', $_POST['model'] ?? '');
 if (!$model || empty($_FILES['file'])) { echo json_encode(['ok' => false, 'error' => 'Brak modelu lub pliku']); exit; }
 $tmp = $_FILES['file']['tmp_name'];

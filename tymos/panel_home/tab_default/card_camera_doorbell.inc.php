@@ -735,6 +735,8 @@ camera_render('doorbell_sd', '', true);
 
     var old = document.getElementById('audioOv');
     if (old) old.remove();
+    // Devices without `alerts` (Mac, iPhone — Admin -> Dostep) play no sounds, so nothing to unlock.
+    if (window._tymosDev && !window._tymosDev.alerts) return;
 
 
     // z-index 9999: nad sluchawka (10), nakladkami domu i rolety (12) oraz loaderem.

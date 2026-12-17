@@ -1,4 +1,4 @@
-<?php // POST — DROP kolumny spoza enabled_fields + DELETE rekordy puste (tylko ts)
+<?php // POST ADMIN — DROP kolumny spoza enabled_fields + DELETE rekordy puste (tylko ts)
 $id = (int)($_POST['dev_id'] ?? 0);
 $row = $db->query("SELECT enabled_fields FROM devices WHERE id={$id}")->fetch_assoc();
 $ef = json_decode($row['enabled_fields'] ?? '[]', true) ?: [];

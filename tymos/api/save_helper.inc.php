@@ -1,4 +1,4 @@
-<?php // POST — utworz lub zaktualizuj helper (trigger daemon reload)
+<?php // POST ADMIN — utworz lub zaktualizuj helper (trigger daemon reload)
 require_once __DIR__ . '/../inc/helpers.inc.php';
 
 $id = (int)($_POST['id'] ?? 0);

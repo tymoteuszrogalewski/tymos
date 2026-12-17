@@ -1,4 +1,4 @@
-<?php // POST — rename urzadzenia (Zigbee: takze MQTT rename w Z2M) + reload daemona
+<?php // POST ADMIN — rename urzadzenia (Zigbee: takze MQTT rename w Z2M) + reload daemona
 require_once __DIR__ . '/../inc/helpers.inc.php';
 require_once __DIR__ . '/../inc/mqtt.inc.php';
 

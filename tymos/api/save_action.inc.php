@@ -1,4 +1,4 @@
-<?php // POST — utworz/zaktualizuj akcje. Waliduje unikalnosc nazwy + reload daemona.
+<?php // POST ADMIN — utworz/zaktualizuj akcje. Waliduje unikalnosc nazwy + reload daemona.
 require_once __DIR__ . '/../inc/helpers.inc.php';
 
 $id = (int)($_POST['id'] ?? 0);

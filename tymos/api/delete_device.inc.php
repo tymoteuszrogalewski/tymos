@@ -1,4 +1,4 @@
-<?php // POST — soft-delete urzadzenia (deleted=1) + lista akcji ktore przestana dzialac
+<?php // POST ADMIN — soft-delete urzadzenia (deleted=1) + lista akcji ktore przestana dzialac
 require_once __DIR__ . '/../inc/helpers.inc.php';
 
 $id = (int)($_POST['dev_id'] ?? 0);

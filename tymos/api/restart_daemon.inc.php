@@ -1,4 +1,4 @@
-<?php // POST — restart wybranego demona tymos via sudo systemctl
+<?php // POST ADMIN — restart wybranego demona tymos via sudo systemctl
 $daemon = $_POST['daemon'] ?? '';
 $allowed = [
     'tymos'   => 'tymos-mqtt-listener',

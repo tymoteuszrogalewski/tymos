@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/auth.inc.php';
 
 /**
  * Czy karta ma wygenerowac swoja ciezka, rozwijana czesc (wykresy, duze zapytania).
@@ -20,6 +21,9 @@ function scanPanels() {
     foreach (glob(__DIR__ . '/../panel_*/config.php') as $f) {
         $name = substr(basename(dirname($f)), 6);
         $cfg  = include $f;
+        // `role` => 'admin': panel only for admin devices (inc/auth.inc.php). cnt.php validates the
+        // panel against this list, so a kiosk asking for it directly gets "invalid panel".
+        if (!empty($cfg['role']) && !tymos_can($cfg['role'])) continue;
         $cfg['_name'] = $name;
         $panels[$name] = $cfg;
     }

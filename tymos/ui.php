@@ -56,9 +56,11 @@ include __DIR__ . '/index/webrtc.inc.js';
 include __DIR__ . '/index/panels.inc.js';
 include __DIR__ . '/index/cards.inc.js';
 include __DIR__ . '/index/swipe.inc.js';
-include __DIR__ . '/index/admin_js.inc.js';
-include __DIR__ . '/index/admin_actions_js.inc.js';
-include __DIR__ . '/index/admin_devices_js.inc.js';
+if (tymos_can('admin')) {   // admin panel scripts only where the admin panel exists (inc/auth.inc.php)
+    include __DIR__ . '/index/admin_js.inc.js';
+    include __DIR__ . '/index/admin_actions_js.inc.js';
+    include __DIR__ . '/index/admin_devices_js.inc.js';
+}
 ?>
 
 // --- most do silnika audio w shellu ---
@@ -96,9 +98,14 @@ include __DIR__ . '/index/admin_devices_js.inc.js';
 
 // --- start ---
 var _bootLayout = <?= json_encode($bootLayout, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+// This device (inc/auth.inc.php): name, role, alerts — cards hide what is not for it (gear, sound circle).
+var _tymosDev = <?= json_encode(tymos_device_public(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 (function() {
     var savedPanel, savedTab;
     try { savedPanel = localStorage.getItem('tymos_panel'); savedTab = localStorage.getItem('tymos_tab'); } catch(e) {}
+    // A panel remembered from before this device lost the role (kiosk + 'admin') would loop on "invalid panel".
+    var allowed = <?= json_encode(array_keys($panels)) ?>;
+    if (allowed.indexOf(savedPanel) < 0) { savedPanel = null; savedTab = null; }
     var startPanel = savedPanel || '<?= $defaultPanel ?>';
     loadPanel(startPanel, savedTab || null);
 })();

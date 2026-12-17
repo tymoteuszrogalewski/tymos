@@ -233,3 +233,23 @@ CREATE TABLE `rec_events` (
   PRIMARY KEY (`id`),
   KEY `idx_ts` (`ts`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
+
+-- Urzadzenia z dostepem do UI (tymos/inc/auth.inc.php): token w ciasteczku tymos_dev, rola admin/kiosk,
+-- alerts = to urzadzenie gra glosowki i dzwonek. pending = czeka na zatwierdzenie (kod parowania).
+CREATE TABLE `auth_devices` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `token` char(48) NOT NULL,
+  `name` varchar(64) NOT NULL,
+  `role` varchar(16) NOT NULL DEFAULT 'kiosk',
+  `status` varchar(16) NOT NULL DEFAULT 'pending',
+  `code` char(4) DEFAULT NULL,
+  `alerts` tinyint(1) NOT NULL DEFAULT 0,
+  `ua` varchar(255) DEFAULT NULL,
+  `ip` varchar(45) DEFAULT NULL,
+  `created` datetime NOT NULL DEFAULT current_timestamp(),
+  `approved` datetime DEFAULT NULL,
+  `last_seen` datetime DEFAULT NULL,
+  `expires` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_token` (`token`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;

@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/config.inc.php';
 require_once __DIR__ . '/inc/db.inc.php';
+require_once __DIR__ . '/inc/auth.inc.php';
 
 header('Expires: Mon, 26 Jul 1997 05:00:00 GMT');
 header('Last-Modified: ' . gmdate('D, d M Y H:i:s') . ' GMT');
@@ -27,6 +28,13 @@ if (in_array($action, $allowed, true)) {
     $firstLine = fgets(fopen($file, 'r'));
     if (strpos($firstLine, '// POST') !== false && $_SERVER['REQUEST_METHOD'] !== 'POST') {
         echo '{"ok":false,"error":"POST required"}';
+        exit;
+    }
+    // Admin-only endpointy: "ADMIN" w tym samym pierwszym komentarzu (np. "<?php // POST ADMIN").
+    // Rola urzadzenia z inc/auth_gate.inc.php (kiosk nie zmienia konfiguracji).
+    if (preg_match('#//.*\bADMIN\b#', $firstLine) && !tymos_can('admin')) {
+        http_response_code(403);
+        echo '{"ok":false,"error":"admin only"}';
         exit;
     }
     include $file;

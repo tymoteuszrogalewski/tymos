@@ -140,6 +140,8 @@ window.camParkingActive = function () {
 
 // ZEBATKA (lewy gorny rog) — wchodzi PROSTO do panelu admina (gornego paska paneli nie ma).
 // Powrot do HOME: strzalka na poczatku paska zakladek admina (renderSubMenu w panels.inc.js).
+// Tylko urzadzenia z rola admin (kiosk nie ma panelu admina — inc/auth.inc.php).
+<?php if (tymos_can('admin')): ?>
 (function(){
     var v = document.getElementById('cam_parking_sd');
     if (!v) return;
@@ -157,6 +159,7 @@ window.camParkingActive = function () {
     b.onclick = function() { loadPanel('admin'); };
     wrap.appendChild(b);
 })();
+<?php endif; ?>
 
 // TEMPERATURY ZEWNETRZNE (lewa krawedz, pod zebatka) — PROBA 2026-08-23.
 // Kamera pokazuje dwor, wiec dwor ma tu swoje liczby. Zrodlo: api.php?action=klimat_tiles.

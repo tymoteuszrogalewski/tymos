@@ -374,6 +374,10 @@
                     }, 300);
                 }
             }
+        }).fail(function(x) {
+            // 401 = this device has no access (removed in Admin -> Dostep): the shell never navigates
+            // on its own, so go to / where inc/auth_gate.inc.php shows the pairing code.
+            if (x && x.status === 401) location.replace('/');
         });
     }, 3000);
 })();

@@ -1,4 +1,4 @@
-<?php
+<?php // ADMIN
 // GET — lista urzadzen dla lazy dropdownu w Actions builder.
 // Zwraca [{id, name, model, ch:{1:..,2:..}}] posortowane po nazwie.
 $rows = $db->query("SELECT id, device, model, channel_labels FROM devices WHERE deleted=0 ORDER BY device");
