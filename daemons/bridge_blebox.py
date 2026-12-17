@@ -246,12 +246,18 @@ def parse_shelly_em(em, emd):
     return phases
 
 
+_shelly_model = {}  # ip -> model z Shelly.GetDeviceInfo (np. S3EM-003CXCEU63 = obrazek img/<model>.png)
+
+
 def read_meter(cfg):
     """Odczyt jednego miernika -> (phases, model)."""
     if cfg["kind"] == "shelly":
-        em = http_json("http://%s/rpc/EM.GetStatus?id=0" % cfg["ip"])
-        emd = http_json("http://%s/rpc/EMData.GetStatus?id=0" % cfg["ip"])
-        return parse_shelly_em(em, emd), "Shelly 3EM"
+        ip = cfg["ip"]
+        if ip not in _shelly_model:
+            _shelly_model[ip] = http_json("http://%s/rpc/Shelly.GetDeviceInfo" % ip).get("model") or "Shelly"
+        em = http_json("http://%s/rpc/EM.GetStatus?id=0" % ip)
+        emd = http_json("http://%s/rpc/EMData.GetStatus?id=0" % ip)
+        return parse_shelly_em(em, emd), _shelly_model[ip]
     return parse_pstryk_state(http_json("http://%s/state" % cfg["ip"])), "Pstryk"
 
 
