@@ -208,6 +208,19 @@ systemctl daemon-reload && systemctl enable --now go2rtc tymos-go2rtc-keepalive
 
 Use `go2rtc_linux_amd64` on an x86-64 machine. Camera streams are defined in `etc/go2rtc/go2rtc.yaml.tpl` (IPs and passwords come from the config). Enable `tymos-onvif-bridge` from step 7 for camera events.
 
+**Tapo firmware check (optional):** keep auto-upgrade OFF on the cameras (an update can break RTSP/ONVIF/local API) and let TymOS tell you once a week when new firmware is waiting. Needs `TAPO_CLOUD_PASS` (TP-Link account password) in the config and pytapo next to the repo (system Python, Debian packages):
+
+```bash
+apt install -y python3-pycryptodome python3-requests
+mkdir -p /opt/tymos-vendor/pytapo-3.4.45 && cd /tmp
+curl -fsSLO https://files.pythonhosted.org/packages/2b/b3/610a00866dfe487905f7e38698caa2f25c866a24148b9563c28f664bcb1f/pytapo-3.4.45-py3-none-any.whl
+echo "8f145ee5202abf274a505e551295a02911a6b8f170d3c18c5fef91a943aac8a6  pytapo-3.4.45-py3-none-any.whl" | sha256sum -c
+python3 -c "import zipfile; zipfile.ZipFile('pytapo-3.4.45-py3-none-any.whl').extractall('/opt/tymos-vendor/pytapo-3.4.45')"
+python3 /opt/tymos/utils/tapo_fw_check.py   # one JSON line per camera
+```
+
+Then add a GUI action `system_tapo_fw_check`: cron `0 14 * * 3`, script `/opt/tymos/actions/tapo_fw_check.php`.
+
 **Face recognition (optional):** `bash utils/face_setup.sh` (separate venv with OpenCV), then enable `tymos-face.service` the same way.
 
 ## 10. Remote access — Tailscale VPN (optional, recommended)

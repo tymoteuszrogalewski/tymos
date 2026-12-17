@@ -75,6 +75,7 @@ define('HIFI_TITLE_VISIBLE', false);   // true = karta hifi z wierszem okladka +
 // --- Kamery (go2rtc: etc/go2rtc/go2rtc.yaml renderowany przez scripts/render_etc.php) ---
 define('CAM_TAPO_USER',  'user');   // konto RTSP/ONVIF jednakowe na kazdej kamerze Tapo
 define('CAM_TAPO_PASS',  'password');
+define('TAPO_CLOUD_PASS', 'password');   // TP-Link account password: local camera API (utils/tapo_fw_check.py), login admin
 define('CAM_PARKING_IP', '192.168.1.51');   // Tapo C325WB
 define('CAM_BASEN_IP',   '192.168.1.52');   // Tapo C320WS
 define('CAM_OGROD_IP',   '192.168.1.53');   // Tapo C325WB (maszt)
