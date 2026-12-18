@@ -93,9 +93,9 @@ def main():
     srv = gniazdo()
     zajety = threading.Lock()
 
-    def obsluz(stream, etykieta, chat):
+    def obsluz(stream, etykieta, chat, link):
         try:
-            fs.skanuj(det, rec, baza, stream, etykieta, chat, False)
+            fs.skanuj(det, rec, baza, stream, etykieta, chat, False, link)
         except Exception as e:
             fs.log('ERROR', f'face_daemon: skan {stream} wywalil sie: {e}')
         finally:
@@ -137,7 +137,8 @@ def main():
             try:
                 kl.sendall(b'ok\n')
                 threading.Thread(target=obsluz, daemon=True, args=(
-                    stream, zad.get('etykieta', ''), zad.get('chat', 'default'))).start()
+                    stream, zad.get('etykieta', ''), zad.get('chat', 'default'),
+                    zad.get('link', ''))).start()
             except Exception:
                 zajety.release()
                 raise

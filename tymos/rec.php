@@ -16,6 +16,9 @@ header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Content-Type: text/html; charset=UTF-8');
 require_once __DIR__ . '/inc/rec.inc.php';
 $cam0 = isset(REC_CAMS[$_GET['cam'] ?? '']) ? $_GET['cam'] : 'dzwonek';
+// ?t=<epoch> (link from Telegram under an event photo): open at that moment, 5 s before it, like an event dot.
+$t0 = (int)($_GET['t'] ?? 0);
+if ($t0 > time() || $t0 < time() - 90 * 86400) $t0 = 0;
 ?><!DOCTYPE html>
 <html lang="pl">
 <head>
@@ -152,6 +155,7 @@ window._tymosUiOk = true;
 window.onerror = function(m, f, l, c) { try { new Image().src = 'api.php?action=js_log&level=ERROR&msg=' + encodeURIComponent('rec.php: ' + m + ' @' + l + ':' + c); } catch (e) {} };
 (function(){
 var CAM = <?= json_encode($cam0) ?>;
+var T0 = <?= $t0 ?>;
 var CAMS = <?= json_encode(array_keys(REC_CAMS)) ?>;
 var EV = { dzwonek: ['#ff9800', 'Dzwonek'], parking: ['#4caf50', 'Parking'], basen: ['#26a69a', 'Basen'],
            ogrod: ['#26a69a', 'Ogród'], przedsionek: ['#e74c3c', 'Drzwi'], garaz: ['#e74c3c', 'Garaż'],
@@ -766,7 +770,8 @@ document.addEventListener('touchend', unmuteOnce, true); document.addEventListen
 window.addEventListener('resize', resize);
 setInterval(function(){ loadIndex(); }, 10000);
 resize(); updBtns();
-loadIndex(goLive);
+if (T0) loadIndex(function(){ live = false; pos = T0 - 5; draw(); commit(true); });
+else loadIndex(goLive);
 })();
 </script>
 </body>

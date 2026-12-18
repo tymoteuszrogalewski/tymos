@@ -3,7 +3,7 @@
 face_scan.py — rozpoznawanie twarzy z kamery, w pamieci, BEZ zapisu na karte SD.
 
 Uzycie:
-    face_scan.py <stream> [etykieta] [--chat=alert]   # normalna praca, wysyla na Telegram
+    face_scan.py <stream> [etykieta] [--chat=alert] [--link=URL]   # normalna praca, wysyla na Telegram
     face_scan.py <stream> --bench                     # pomiar obciazenia, NIC nie wysyla
 
 DWA TRYBY PRACY (od 2026-09-01):
@@ -19,6 +19,8 @@ DWA TRYBY PRACY (od 2026-09-01):
     etykieta  = tekst doklejany do podpisu, np. "Dzwonek"
     --chat    = alert (kanal "Wazne") albo default (czat wyciszony). Bez tego: default.
                 alarm_notify.php podaje to samo, co wybral dla swojego zdjecia.
+    --link    = adres archiwum nagran tej kamery w chwili zdarzenia (z biletem logowania);
+                doklejany pod zdjeciem zamiast dawnego klipu wideo (user 2026-12-18).
 
 JAK TO DZIALA (schemat ustalony z userem):
   0. ZIMNY START HD: streamy `_hd` NIE sa w autostart go2rtc, wiec pierwsza klatka wymaga
@@ -53,6 +55,7 @@ Brak bazy = skrypt dziala dalej, tylko zamiast imienia pisze "NIEZNANA".
 """
 
 import fcntl
+import html
 import json
 import queue
 import socket
@@ -111,10 +114,6 @@ MONTAZ_MAX    = 4      # ile twarzy najwyzej sklejamy w jedno zdjecie
 MONTAZ_H      = 420    # px — wysokosc kazdego kadru w montazu
 
 # KLIP WIDEO doklejany do OSTATNIEJ wiadomosci o zdarzeniu (2026-09-01).
-CLIP_SECONDS  = 6      # dlugosc nagrania; startuje razem ze skanem
-CLIP_RTSP     = 'rtsp://127.0.0.1:8554/'
-CLIP_MIN_KB   = 40     # mniejszy plik = ffmpeg nic sensownego nie zlapal, nie wysylamy
-THUMB_H       = 320    # px — miniatura klipu (Telegram: JPEG do 200 kB, do 320 px)
 # Nagrywamy z PRZEKODOWANIEM (libx264 ultrafast), nie `-c copy`. Przy kopiowaniu plik zaczyna
 # sie od pierwszej klatki kluczowej kamery, a przy GOP 2-4 s delikwent zdazy wyjsc z kadru.
 # Przekodowanie na SD to ulamek rdzenia, a pierwsza klatka wyjscia jest ZAWSZE kluczowa.
@@ -204,7 +203,7 @@ def sprzataj_tmpfs():
     teraz = time.time()
     try:
         for nazwa in os.listdir(TMP_DIR):
-            # Klipy kasuje usun_klip() od razu po wysylce; tutaj tylko zamiatanie po awarii,
+            # Stare klipy (clip_/thumb_, sprzed 2026-12-18) i resztki po awarii,
             # zeby nieudane nagranie nie zostalo w RAM na zawsze.
             if not nazwa.startswith(('face_', 'clip_', 'thumb_', 'plate_')):
                 continue
@@ -244,7 +243,7 @@ def log(poziom, msg):
 
 
 # --- glowna czesc ---------------------------------------------------------
-def przez_demona(stream, etykieta, chat):
+def przez_demona(stream, etykieta, chat, link=''):
     """Oddaje zadanie demonowi face_daemon.py. True = przyjal (albo byl zajety), koniec roboty.
 
     Zysk: klient nie importuje cv2 ani nie czyta 37 MB SFace — te ~1-1,5 s narzutu na KAZDE
@@ -259,7 +258,7 @@ def przez_demona(stream, etykieta, chat):
         s.settimeout(5)
         s.connect(SOCK_FILE)
         s.sendall(json.dumps({'stream': stream, 'etykieta': etykieta,
-                              'chat': chat}, ensure_ascii=False).encode('utf-8') + b'\n')
+                              'chat': chat, 'link': link}, ensure_ascii=False).encode('utf-8') + b'\n')
         odp = s.recv(64).decode('utf-8', 'replace').strip()
         s.close()
     except Exception:
@@ -277,17 +276,21 @@ def main():
     bench    = '--bench' in sys.argv[2:]
     etykieta = ''
     chat     = 'default'
+    link     = ''
     for a in sys.argv[2:]:
         if a == '--bench':
             continue
         if a.startswith('--chat='):
             chat = a.split('=', 1)[1]
             continue
+        if a.startswith('--link='):
+            link = a.split('=', 1)[1]
+            continue
         etykieta = a
 
     # SZYBKA SCIEZKA: jesli chodzi demon, oddaj mu robote i wyjdz. --bench zawsze lokalnie,
     # bo ma mierzyc pelny koszt jednorazowego uruchomienia, razem z ladowaniem modeli.
-    if not bench and przez_demona(stream, etykieta, chat):
+    if not bench and przez_demona(stream, etykieta, chat, link):
         return 0
 
     zaladuj_cv()
@@ -309,7 +312,7 @@ def main():
                                     score_threshold=DET_SCORE)
     rec = cv2.FaceRecognizerSF.create(MODEL_REC, '')
     baza = wczytaj_baze()
-    return skanuj(det, rec, baza, stream, etykieta, chat, bench)
+    return skanuj(det, rec, baza, stream, etykieta, chat, bench, link)
 
 
 def dopasuj_osobe(rec, wektor, osoby):
@@ -324,69 +327,6 @@ def dopasuj_osobe(rec, wektor, osoby):
         if rec.match(wektor, o['wektor'], cv2.FaceRecognizerSF_FR_COSINE) >= COS_THRESHOLD:
             return oid
     return None
-
-
-def nagrywaj_klip(stream_sd, plik):
-    """Startuje ffmpeg zapisujacy CLIP_SECONDS sekund substreamu. Zwraca proces albo None.
-
-    Zrodlem jest go2rtc (`rtsp://127.0.0.1:8554/...`), nie kamera — go2rtc i tak trzyma ten
-    substream zywy dla podgladu na iPada i multipleksuje go, wiec drugi odbiorca nie obciaza
-    kamery. `-nostdin` jest konieczne, bo w demonie proces nie ma terminala.
-    """
-    # Rozdzielczosc ZRODLOWA (parking_sd to i tak 720p) + crf 30. Pomiar na 6 s materialu:
-    # domyslne ustawienia 4,2 MB / 1,84 s CPU, crf 30 → 2,4 MB / 1,70 s, crf 30 + skala do 480p
-    # → 1,1 MB / 1,30 s. Przez chwile bylo 480p, ale user chcial ostrzejszy obraz (2026-09-01),
-    # wiec zostaje 720p przy crf 30: 2,4 MB i ~28% jednego rdzenia na te 6 sekund.
-    # BRAK filtra scale jest tu celowy — skalowanie tylko dodaloby pracy.
-    cmd = ['ffmpeg', '-nostdin', '-loglevel', 'error', '-rtsp_transport', 'tcp',
-           '-i', CLIP_RTSP + stream_sd, '-t', str(CLIP_SECONDS), '-an',
-           '-c:v', 'libx264', '-preset', 'ultrafast', '-tune', 'zerolatency',
-           '-crf', '30', '-g', '30', '-pix_fmt', 'yuv420p',
-           '-movflags', '+faststart', '-y', plik]
-    try:
-        return subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-    except Exception as e:
-        log('WARN', f'face_scan: ffmpeg nie wystartowal: {e}')
-        return None
-
-
-def domknij_klip(proc, plik, zdarzenie):
-    """Czeka na ffmpeg i zwraca sciezke do gotowego klipu albo None."""
-    if proc is None:
-        return None
-    try:
-        _, err = proc.communicate(timeout=CLIP_SECONDS + 8)
-    except subprocess.TimeoutExpired:
-        proc.kill()
-        log('WARN', f'face_scan {zdarzenie}: ffmpeg nie skonczyl w czasie, ubity')
-        return None
-    if proc.returncode != 0:
-        log('WARN', f'face_scan {zdarzenie}: ffmpeg wyszedl z {proc.returncode}: '
-                    f'{(err or b"").decode("utf-8", "replace")[:200]}')
-        return None
-    try:
-        if os.path.getsize(plik) < CLIP_MIN_KB * 1024:
-            return None
-    except OSError:
-        return None
-    return plik
-
-
-def usun_klip(klip):
-    """Klip leci RAZ i od razu ginie (decyzja usera 2026-09-01).
-
-    Telegram ma go u siebie, a tmpfs to RAM — nie ma po co trzymac megabajtow.
-    `telegram()` czeka na zakonczenie telegram_send.php, wiec w tym miejscu plik jest
-    juz wgrany i mozna go bezpiecznie skasowac.
-    TODO (daleka przyszlosc): archiwizacja takich klipow, max 7 dni, plus przegladanie
-    historii ludzi i samochodow w kiosku.
-    """
-    if not klip:
-        return
-    try:
-        os.unlink(klip)
-    except OSError:
-        pass
 
 
 def montaz(rekordy):
@@ -412,12 +352,8 @@ def opis_osoby(r):
     return 'NIEROZPOZNANY (baza twarzy pusta)'
 
 
-def wyslij(osoby, stream, etykieta, klatek, czas, zdarzenie, faza, chat, klip=None):
-    """Buduje i wysyla JEDNA wiadomosc o wszystkich osobach. Zwraca nazwe zapisanego kadru.
-
-    Z klipem leci sendVideo, a kadr twarzy idzie jako MINIATURA — dzieki temu w watku widac,
-    kogo dotyczy nagranie, jeszcze przed odtworzeniem, i nadal jest to JEDNA wiadomosc.
-    """
+def wyslij(osoby, stream, etykieta, klatek, czas, zdarzenie, faza, chat, link=''):
+    """Buduje i wysyla JEDNA wiadomosc (zdjecie) o wszystkich osobach. Zwraca nazwe zapisanego kadru."""
     rekordy = list(osoby.values())
     obraz = montaz(rekordy)
     plik = f'face_{zdarzenie}_{faza}.jpg'
@@ -433,34 +369,24 @@ def wyslij(osoby, stream, etykieta, klatek, czas, zdarzenie, faza, chat, klip=No
     # Faza jest w wiadomosci swiadomie: przy dwoch wiadomosciach o tym samym zdarzeniu
     # musi byc widoczne, ktora jest pozniejsza i wiazaca.
     czesci.append(f'CZAS: {czas:.1f} s' + ('' if faza == 'szybka' else ' (pelny skan)'))
-    if klip:
-        # Miniatura: ten sam montaz, przeskalowany pod limit Telegrama.
-        thumb = f'thumb_{zdarzenie}_{faza}.jpg'
-        sk = THUMB_H / float(obraz.shape[0])
-        cv2.imwrite(os.path.join(TMP_DIR, thumb),
-                    cv2.resize(obraz, (max(1, int(obraz.shape[1] * sk)), THUMB_H)),
-                    [cv2.IMWRITE_JPEG_QUALITY, 80])
-        telegram({
-            'type':    'video',
-            'url':     f'https://127.0.0.1/snap/{os.path.basename(klip)}',
-            'thumb':   f'https://127.0.0.1/snap/{thumb}',
-            'caption': '\n'.join(czesci),
-            'chat':    chat,
-        })
-    else:
-        telegram({
-            'type':    'photo',
-            'url':     f'https://127.0.0.1/snap/{plik}',
-            'caption': '\n'.join(czesci),
-            'chat':    chat,
-            # Bez sekundy zwloki z telegram_send.php: kadr jest juz wybrany z calej serii,
-            # a ta wiadomosc ma dotrzec jak najszybciej.
-            'nodelay': True,
-        })
+    # Zamiast klipu wideo (do 2026-12-18) link do archiwum nagran: ta kamera, chwila zdarzenia.
+    podpis = html.escape('\n'.join(czesci), quote=False)
+    if link:
+        podpis += f'\n<a href="{html.escape(link)}">Nagranie w archiwum</a>'
+    telegram({
+        'type':    'photo',
+        'url':     f'https://127.0.0.1/snap/{plik}',
+        'caption': podpis,
+        'html':    True,
+        'chat':    chat,
+        # Bez sekundy zwloki z telegram_send.php: kadr jest juz wybrany z calej serii,
+        # a ta wiadomosc ma dotrzec jak najszybciej.
+        'nodelay': True,
+    })
     return plik
 
 
-def skanuj(det, rec, baza, stream, etykieta, chat, bench):
+def skanuj(det, rec, baza, stream, etykieta, chat, bench, link=''):
     """Jeden skan. Wywolywane i z CLI (tryb lokalny), i z demona — jeden kod, jedno zachowanie.
 
     det/rec/baza przychodza z zewnatrz, bo demon trzyma je w pamieci miedzy zdarzeniami.
@@ -482,13 +408,8 @@ def skanuj(det, rec, baza, stream, etykieta, chat, bench):
          powiadomienie za tresc, ktora user juz zna.
       Gdy pierwsza nie poszla, ta koncowa jest jedyna i leci zawsze.
 
-    KLIP WIDEO (2026-09-01): rownolegle ze skanem ffmpeg nagrywa CLIP_SECONDS sekund substreamu
-    i klip jedzie z OSTATNIA wiadomoscia zdarzenia — jako sendVideo, z kadrem twarzy w miniaturze.
-    Gotowy klip jest SAMODZIELNYM powodem wiadomosci koncowej (szybka poszla bez wideo, bo
-    nagranie jeszcze trwalo), wiec bilans to nadal jedna albo dwie wiadomosci. Po wyslaniu
-    klip jest kasowany.
-    TODO: bufor ostatnich minut w RAM, zeby klip zaczynal sie od -2 s, czyli PRZED wyzwoleniem.
-    Dzis nagranie startuje razem ze skanem, wiec moment podejscia czlowieka juz przepadl.
+    KLIP WIDEO (2026-09-01 .. 2026-12-18) wylaczony: pod zdjeciem jest link do archiwum nagran
+    (tymos/rec.php) na chwile zdarzenia, a tam pelne HD z czasem przed wyzwoleniem.
     """
     sprzataj_tmpfs()
 
@@ -503,9 +424,6 @@ def skanuj(det, rec, baza, stream, etykieta, chat, bench):
     odstep    = 1.0 / GRAB_FPS
     stream_sd = stream.replace('_hd', '_sd')
 
-    # Klip startuje w TEJ SAMEJ chwili co skan i nagrywa sie obok, bez udzialu tej petli.
-    klip_plik = os.path.join(TMP_DIR, f'clip_{zdarzenie}.mp4')
-    klip_proc = None if bench else nagrywaj_klip(stream_sd, klip_plik)
     hd_gotowy = threading.Event()
     kolejka   = queue.Queue(maxsize=QUEUE_MAX)
     licznik   = {'pobranych': 0, 'z_hd': 0}
@@ -644,12 +562,11 @@ def skanuj(det, rec, baza, stream, etykieta, chat, bench):
         if wyslane is None and not bench:
             if any(o['imie'] and o['sim'] >= EARLY_SIM for o in osoby.values()):
                 wyslij(osoby, stream, etykieta, klatek, time.time() - t_start,
-                       zdarzenie, 'szybka', chat)
+                       zdarzenie, 'szybka', chat, link)
                 wyslane = {oid: o['sim'] for oid, o in osoby.items()}
                 log('INFO', f'face_scan {zdarzenie}: wiadomosc szybka, {len(osoby)} os., '
                             f'{time.time() - t_start:.1f}s')
 
-    klip = domknij_klip(klip_proc, klip_plik, zdarzenie)
     czas_calk = time.time() - t_start
     najlepszy = max(osoby.values(), key=lambda r: r['wynik']) if osoby else None
 
@@ -667,18 +584,16 @@ def skanuj(det, rec, baza, stream, etykieta, chat, bench):
         # twarzy. Dlatego leci krotki komunikat tekstowy (bez zdjecia, zeby nie dublowac klatek,
         # ktore alarm_notify i tak wysyla).
         log('INFO', f'face_scan {zdarzenie}: brak twarzy w {licznik["pobranych"]} klatkach '
-                    f'({czas_calk:.1f}s)' + (', z klipem' if klip else ''))
+                    f'({czas_calk:.1f}s)')
         opis = (f'TWARZ: nie wykryto\n'
                 f'KAMERA: {etykieta or stream} — {licznik["pobranych"]} klatek '
                 f'w {czas_calk:.1f} s')
-        # Wlasnie ten przypadek najbardziej zyskuje na klipie: dotad przychodzilo samo
-        # "nie wykryto" i nie bylo jak sprawdzic, co tam sie ruszalo.
-        if klip:
-            telegram({'type': 'video', 'url': f'https://127.0.0.1/snap/{os.path.basename(klip)}',
-                      'caption': opis, 'chat': chat})
-        else:
-            telegram({'type': 'text', 'msg': opis, 'chat': chat})
-        usun_klip(klip)
+        # Tekst bez zdjecia (klatki wyslal juz alarm_notify), ale z linkiem do archiwum —
+        # tam widac, co sie ruszalo. sendMessage w telegram_send.php zawsze parsuje HTML.
+        opis = html.escape(opis, quote=False)
+        if link:
+            opis += f'\n<a href="{html.escape(link)}">Nagranie w archiwum</a>'
+        telegram({'type': 'text', 'msg': opis, 'chat': chat})
         return 0
 
     # DRUGA WIADOMOSC — tylko gdy zmienia wniosek. Warunki rozlaczne, wystarczy jeden.
@@ -690,20 +605,16 @@ def skanuj(det, rec, baza, stream, etykieta, chat, bench):
         lepsze = [oid for oid, o in osoby.items()
                   if o['sim'] - wyslane.get(oid, 0.0) >= POPRAWA_SIM
                   and o['imie'] and o['sim'] >= COS_THRESHOLD]
-        # Sam gotowy klip TEZ jest powodem — szybka wiadomosc poszla bez wideo, bo nagranie
-        # jeszcze trwalo. To nadal maksymalnie dwie wiadomosci na zdarzenie.
-        powod = 'lepsze dopasowanie' if lepsze else ('klip' if klip else None)
+        powod = 'lepsze dopasowanie' if lepsze else None
 
     plik = None
     if powod:
-        plik = wyslij(osoby, stream, etykieta, klatek, czas_calk, zdarzenie, 'pelna', chat,
-                      klip=klip)
+        plik = wyslij(osoby, stream, etykieta, klatek, czas_calk, zdarzenie, 'pelna', chat, link)
         log('INFO', f'face_scan {zdarzenie}: wiadomosc koncowa ({powod}), {len(osoby)} os., '
                     f'{czas_calk:.1f}s')
     else:
         log('INFO', f'face_scan {zdarzenie}: koniec bez drugiej wiadomosci — nic nowego '
                     f'({len(osoby)} os., {czas_calk:.1f}s)')
-    usun_klip(klip)
 
     # SLAD DLA DZWONKA: alarm_notify.php dokleja ostatnia wykryta twarz do powiadomienia
     # "ktos dzwoni do drzwi", zeby od razu bylo widac, KTO stoi pod drzwiami — nawet jesli

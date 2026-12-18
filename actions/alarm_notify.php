@@ -68,6 +68,10 @@ const BURST_GAP = 5;   // sekund miedzy klatkami serii
 // przegladarka Telegrama nie akceptuje samopodpisanego certu -> docelowo cert Let's Encrypt z
 // `tailscale cert` (wymaga wlaczenia HTTPS Certificates w panelu Tailscale) + vhost w Apache.
 const TYMOS_URL = 'https://' . TYMOS_HOST_VPN . '/';
+// Link do archiwum nagran pod pierwszym zdjeciem zdarzenia (zamiast klipu wideo, user 2026-12-18).
+// Bilet dluzszy niz przy 'Odbierz w TymOS' (15 min): archiwum oglada sie tez godziny pozniej.
+const REC_LINK_TTL = 86400;
+const REC_LINK_CAM = ['parking_hd' => 'parking', 'basen_hd' => 'basen', 'doorbell_hd' => 'dzwonek'];
 const LAST_FACE_MAX_AGE = 300;   // sekund — starsza "ostatnia twarz" nie ma juz zwiazku z dzwonkiem
 
 $targets = [
@@ -108,9 +112,10 @@ if ($db->connect_error) { tymos_log('ERROR', 'alarm_notify: DB ' . $db->connect_
 // NAGRANIA: kazde zdarzenie (przed polityka alarmu — nagrywamy niezaleznie od zazbrojenia) to znacznik
 // na osi czasu i okno nagrania HD na wszystkich kamerach (utils/rec_manager.php). Zamkniecie drzwi
 // to tylko slad, nie powod do trzymania nagrania.
+$evTs = time();   // ta sama chwila w rec_events i w linku do archiwum
 if ($target !== 'text' && substr($target, -10) !== '_zamkniete') {
     $src = preg_replace('/_.*/', '', $target);
-    $db->query("INSERT INTO rec_events (ts, src, type) VALUES (" . time() . ", '"
+    $db->query("INSERT INTO rec_events (ts, src, type) VALUES (" . $evTs . ", '"
              . $db->real_escape_string($src) . "', '" . $db->real_escape_string($target) . "')");
 }
 
@@ -195,6 +200,16 @@ $prefix = ($toAlert && !$wazne) ? '🚨 ALARM: ' : '';
 
 // telegram_send.php czyta JSON ze stdin. pclose czeka na wyslanie — nieszkodliwe, bo demon
 // odpala nas przez Popen bez .wait(), wiec nikt na nas nie czeka.
+/** Archive of the camera behind go2rtc stream $stream at moment $ts (rec.php starts 5 s before), with a login ticket. */
+function rec_link(string $stream, int $ts): string {
+    $cam = REC_LINK_CAM[$stream] ?? '';
+    if ($cam === '') return '';
+    return TYMOS_URL . 'rec.php?cam=' . $cam . '&t=' . $ts . '&k=' . tymos_auth_ticket(REC_LINK_TTL);
+}
+function rec_link_html(string $url): string {
+    return $url === '' ? '' : "\n" . '<a href="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '">Nagranie w archiwum</a>';
+}
+
 function tg_send($payload) {
     $h = popen('php ' . __DIR__ . '/telegram_send.php > /dev/null 2>&1', 'w');
     if (!$h) { tymos_log('ERROR', 'alarm_notify: popen telegram_send nie powiodl sie'); exit(1); }
@@ -236,7 +251,8 @@ if (!empty($targets[$target]['face'])) {
     exec('nohup /opt/tymos/venv-cv/bin/python3 /opt/tymos/utils/face_scan.py '
         . escapeshellarg($targets[$target]['face']) . ' '
         . escapeshellarg($targets[$target]['txt']) . ' '
-        . escapeshellarg('--chat=' . ($toAlert ? 'alert' : 'default'))
+        . escapeshellarg('--chat=' . ($toAlert ? 'alert' : 'default')) . ' '
+        . escapeshellarg('--link=' . rec_link($targets[$target]['face'], $evTs))
         . ' > /dev/null 2>&1 &');
 }
 
@@ -288,10 +304,14 @@ for ($i = 1; $i <= $burst; $i++) {
             $cap .= "\n" . '<a href="' . htmlspecialchars($targets[$target]['link']['url'] . '?k=' . tymos_auth_ticket(), ENT_QUOTES, 'UTF-8') . '">'
                   . htmlspecialchars($targets[$target]['link']['txt'], ENT_QUOTES, 'UTF-8') . '</a>';
         }
+        $cap .= rec_link_html(rec_link($targets[$target]['src'], $evTs));
         $payload = ['type' => 'album', 'html' => true, 'items' => [
             ['url' => $url, 'caption' => $cap],
             ['url' => 'http://localhost:1984/api/frame.jpeg?src=' . $targets[$target]['extra']['src']],
         ]];
+    } elseif ($i === 1 && ($link = rec_link($targets[$target]['src'], $evTs)) !== '') {
+        $payload = ['type' => 'photo', 'url' => $url, 'html' => true,
+                    'caption' => htmlspecialchars($caption, ENT_QUOTES, 'UTF-8') . rec_link_html($link)];
     } else {
         $payload = ['type' => 'photo', 'url' => $url, 'caption' => $caption];
     }
